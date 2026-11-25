@@ -1,21 +1,22 @@
 # GUIDE — Panduan Alur Kerja & Interaksi Pengguna
-## Bank Sampah Digital
+## Rekam Pilah — Bank Sampah Digital & Manajemen Sampah RW
 
-**Untuk:** admin, petugas loket, dan nasabah
-**Sifat dokumen:** panduan operasional (bukan panduan teknis)
-**Rujukan sistem:** `PLAN.md` (aturan bisnis & arsitektur), `TODO.md` (rencana pembangunan)
+**Untuk:** admin/pengurus, petugas loket, dan nasabah
+**Sifat:** panduan operasional, bukan teknis
+**Rujukan:** `PLAN.md` (aturan & arsitektur), `TODO.md` (rencana kerja)
 
 ---
 
 ## 1. Tentang Aplikasi
 
-Bank Sampah Digital adalah aplikasi web untuk mencatat setoran sampah warga, menghitung nilainya dalam rupiah, menyimpan saldo warga, dan memproses penarikan saldo.
+Rekam Pilah mencatat sampah yang disetor warga dalam **kilogram**, menyimpan saldo berat, dan sekaligus mencatat data rumah tangga serta volume pemilahan per bulan.
 
-**Tiga hal yang perlu dipahami sebelum mulai**
+**Empat hal yang perlu dipahami sebelum mulai**
 
-1. **Setoran hanya dicatat oleh petugas atau admin.** Nasabah tidak menginput sendiri berat sampahnya; ini mencegah kesalahan dan manipulasi.
-2. **Saldo berasal dari buku besar (ledger).** Setiap penambahan/pengurangan saldo punya satu catatan yang tidak bisa dihapus, sehingga riwayat selalu bisa diaudit.
-3. **Harga dikunci saat transaksi.** Jika harga jenis sampah berubah besok, nilai setoran hari ini tidak ikut berubah.
+1. **Setoran ditimbang dan dicatat petugas.** Warga tidak menginput sendiri.
+2. **Saldo dihitung dalam kilogram**, bukan rupiah. Nilai rupiah yang muncul adalah **estimasi**, bukan uang yang bisa ditarik.
+3. **Penjemputan menggantikan penarikan uang.** Warga mengajukan sampahnya dijemput, petugas menimbang di rumah, lalu beratnya masuk saldo.
+4. **Setiap perubahan saldo tercatat permanen** di buku besar (ledger) dan bisa dilihat warga.
 
 ---
 
@@ -23,64 +24,57 @@ Bank Sampah Digital adalah aplikasi web untuk mencatat setoran sampah warga, men
 
 | Peran | Siapa | Bisa melakukan |
 |---|---|---|
-| **Nasabah** | Warga anggota bank sampah | Daftar, login, lihat saldo & riwayat, ajukan/batalkan penarikan, ubah profil |
-| **Petugas** | Petugas loket/penimbangan | Semua yang nasabah lihat untuk data operasional, catat setoran, void setoran sendiri ≤ 24 jam, proses penarikan |
-| **Admin** | Pengurus bank sampah | Semua akses petugas + kelola pengguna, kelola jenis sampah & harga, void setoran kapan pun, lihat laporan |
+| **Nasabah** | Warga anggota | Lihat saldo & riwayat, ajukan/batalkan penjemputan, ubah profil |
+| **Petugas** | Petugas loket/penimbangan | Catat setoran, selesaikan penjemputan, data rumah & pemilahan, catat kegiatan, void setoran sendiri ≤24 jam |
+| **Admin** | Pengurus bank sampah/RW | Semua akses petugas + kelola pengguna, jenis sampah & harga acuan, void kapan pun, laporan |
 
-**Akun petugas dan admin tidak dibuat lewat halaman registrasi.** Admin membuatkannya melalui menu **Pengguna**.
+Akun petugas dan admin dibuat oleh admin melalui menu **Pengguna**.
 
 ---
 
-## 3. Peta Alur Kerja Utama
+## 3. Peta Alur Kerja
 
 ```mermaid
 flowchart TD
   subgraph N[Nasabah]
-    N1([Daftar akun]) --> N2[Login]
-    N2 --> N3[Lihat dashboard & saldo]
-    N3 --> N4[Lihat riwayat setoran]
-    N3 --> N5[Ajukan penarikan]
-    N5 --> N6[Pantau status penarikan]
+    N1([Daftar]) --> N2[Login]
+    N2 --> N3[Lihat saldo kg]
+    N2 --> N4[Ajukan penjemputan]
+    N4 --> N5[Pantau status]
   end
-
   subgraph P[Petugas]
     P1[Login] --> P2[Cari nasabah]
-    P2 --> P3[Input jenis & berat sampah]
-    P3 --> P4[Konfirmasi setoran]
-    P4 --> P5[Saldo nasabah bertambah otomatis]
-    P1 --> P6[Proses antrean penarikan]
+    P2 --> P3[Input jenis & berat]
+    P3 --> P4[Simpan setoran]
+    P4 --> P5[Saldo kg bertambah]
+    P1 --> P6[Timbang penjemputan]
+    P1 --> P7[Data rumah & pemilahan]
   end
-
   subgraph A[Admin]
     A1[Login] --> A2[Kelola pengguna]
-    A1 --> A3[Kelola jenis sampah & harga]
-    A1 --> A4[Awasi setoran & penarikan]
-    A1 --> A5[Lihat laporan periode]
+    A1 --> A3[Jenis & harga acuan]
+    A1 --> A4[Laporan & publikasi]
   end
-
-  P4 -. saldo masuk .-> N3
-  P6 -. status berubah .-> N6
-  A4 -. review .-> P6
+  P5 -. terlihat .-> N3
+  P6 -. menghasilkan setoran .-> P5
 ```
 
-**Alur inti dari awal sampai akhir:**
+**Alur inti:**
 
 ```mermaid
 sequenceDiagram
   participant N as Nasabah
   participant P as Petugas
   participant S as Sistem
-  participant A as Admin
-  N->>P: Datang ke loket membawa sampah
-  P->>S: Cari nasabah (nama/kode anggota)
-  P->>S: Input jenis + berat (kg)
-  S->>S: Ambil harga aktif, hitung subtotal & total
-  P->>S: Konfirmasi setoran
-  S->>S: Simpan setoran + tambah saldo + catat ledger
+  N->>P: Menyetor sampah di loket
+  P->>S: Cari nasabah, input jenis + berat kg
+  S->>S: Hitung berat total & estimasi rupiah
+  P->>S: Simpan setoran
+  S->>S: Tambah saldo gram + catat ledger
   S-->>N: Saldo & riwayat langsung terlihat
-  N->>S: Ajukan penarikan (saldo langsung ditahan)
-  A->>S: Setujui & tandai dibayar
-  S-->>N: Status PAID, dana diterima
+  N->>S: Ajukan penjemputan
+  P->>S: Setujui, datang, timbang, selesaikan
+  S->>S: Buat setoran otomatis + tambah saldo
 ```
 
 ---
@@ -89,407 +83,351 @@ sequenceDiagram
 
 ### 4.1 Registrasi
 
-**Prasyarat:** memiliki email aktif dan nomor telepon (opsional).
+1. Buka **Daftar**.
+2. Isi nama, email, telepon (opsional), alamat, RT/RW, kata sandi (minimal 8 karakter, ada huruf dan angka).
+3. Klik **Daftar**.
 
-1. Buka halaman **Daftar**.
-2. Isi nama lengkap, email, nomor telepon (opsional), alamat, RT/RW, dan kata sandi.
-3. Kata sandi minimal 8 karakter dan harus mengandung huruf serta angka.
-4. Klik **Daftar**.
-
-**Hasil yang diharapkan:** akun aktif dibuat, nomor anggota otomatis diberikan (format `BS-2026-0001`), saldo awal **Rp0**, dan Anda langsung masuk ke dashboard.
-
-**Jika gagal:**
+**Hasil:** akun aktif, nomor anggota otomatis (`BS-2026-0003`), saldo awal **0 kg**, langsung masuk dashboard.
 
 | Pesan | Arti | Tindakan |
 |---|---|---|
-| "Email sudah terdaftar" | email dipakai akun lain | gunakan email lain atau login |
-| "Kata sandi terlalu lemah" | tidak memenuhi aturan | tambahkan huruf dan angka, minimal 8 karakter |
-| "Terlalu banyak percobaan" | rate limit | tunggu beberapa saat lalu coba lagi |
+| "Email sudah terdaftar" | email dipakai | login atau pakai email lain |
+| "Kata sandi terlalu lemah" | aturan belum terpenuhi | tambahkan huruf & angka |
+| "Terlalu banyak percobaan" | rate limit | tunggu lalu coba lagi |
 
-### 4.2 Login dan Logout
+### 4.2 Login & Logout
 
-1. Buka halaman **Masuk**, masukkan email dan kata sandi.
-2. Klik **Masuk** → diarahkan ke dashboard sesuai peran.
+1. Masukkan email dan kata sandi → **Masuk**.
+2. Setelah 5 percobaan gagal, login dikunci ±15 menit.
+3. **Logout** ada di pojok kanan atas dan mencabut sesi perangkat ini.
 
-- Pesan **"Email atau kata sandi salah"** sengaja dibuat umum (tidak memberi tahu mana yang salah) demi keamanan.
-- Setelah **5 percobaan gagal**, login dikunci sementara selama ±15 menit.
-- **Logout** tersedia di pojok kanan atas. Logout mencabut sesi di perangkat tersebut.
+### 4.3 Dashboard
 
-### 4.3 Dashboard Nasabah
+Menampilkan:
 
-Dashboard menampilkan:
+- **Saldo berat** dalam kg (angka besar).
+- **Estimasi nilai** dari harga acuan saat ini — dengan keterangan "estimasi, bukan saldo uang".
+- Total setoran bulan ini (kg dan jumlah transaksi).
+- Penjemputan yang sedang berjalan.
 
-- **Saldo saat ini** (rupiah).
-- **Total setoran bulan ini** (berat dan nilai).
-- **Penarikan yang sedang diproses** (status PENDING/APPROVED).
-- Pintasan ke riwayat setoran dan pengajuan penarikan.
-
-### 4.4 Melihat Riwayat Setoran
-
-1. Buka menu **Riwayat Setoran**.
-2. Gunakan pencarian, filter tanggal, atau filter jenis sampah bila perlu.
-3. Klik salah satu baris untuk melihat rincian.
-
-**Rincian setoran berisi:** kode setoran (`DEP-20261125-0007`), tanggal & jam, petugas pencatat, daftar jenis sampah, berat per jenis, harga per kg yang dipakai saat itu, subtotal, dan total.
-
-> Nasabah hanya dapat melihat setoran miliknya. Membuka data milik orang lain akan menampilkan **"Data tidak ditemukan"** — ini disengaja agar keberadaan data orang lain tidak bocor.
-
-### 4.5 Melihat Saldo dan Mutasi (Ledger)
+### 4.4 Saldo & Riwayat Mutasi
 
 1. Buka menu **Saldo**.
-2. Halaman menampilkan saldo terkini dan tabel mutasi: tanggal, keterangan, arah (masuk/keluar), nominal, dan saldo setelah mutasi.
-
-**Jenis mutasi yang akan terlihat:**
+2. Lihat saldo kg dan tabel mutasi: tanggal, keterangan, arah (masuk/keluar), berat, dan saldo setelah mutasi.
 
 | Keterangan | Arah | Kapan muncul |
 |---|---|---|
-| Setoran sampah | Masuk | setiap setoran dicatat petugas |
-| Penarikan ditahan | Keluar | saat Anda mengajukan penarikan |
-| Pengembalian penarikan | Masuk | saat pengajuan ditolak atau dibatalkan |
-| Koreksi/void setoran | Keluar | saat admin membatalkan setoran yang salah |
+| Setoran sampah | Masuk | petugas menyimpan setoran |
+| Penjemputan selesai | Masuk | petugas menimbang di rumah |
+| Void setoran | Keluar | setoran dibatalkan pengurus |
 
-### 4.6 Mengajukan Penarikan Saldo
+### 4.5 Riwayat Setoran
 
-**Prasyarat:** saldo mencukupi, akun aktif.
+1. Buka **Setoran**.
+2. Klik satu baris untuk rincian: kode (`DEP-20261125-0007`), petugas, daftar jenis, berat per jenis, harga acuan saat itu, dan total.
 
-1. Buka menu **Penarikan** → **Ajukan Penarikan**.
-2. Isi **nominal** (minimal Rp10.000 dan kelipatan Rp1.000).
-3. Pilih metode: **Tunai** atau **Transfer**.
-   - Jika Transfer, isi nama bank dan nomor rekening.
-4. Tambahkan catatan bila perlu, lalu klik **Ajukan**.
-5. Periksa ringkasan konfirmasi, lalu **Konfirmasi**.
+> Warga hanya melihat setoran miliknya. Membuka milik orang lain menampilkan **"Data tidak ditemukan"**.
 
-**Hasil yang diharapkan:**
+### 4.6 Mengajukan Penjemputan
 
-- Status pengajuan **PENDING**.
-- Saldo **langsung berkurang** sebesar nominal (dana ditahan). Ini mencegah pengajuan ganda melebihi saldo.
-- Nomor pengajuan dibuat otomatis (`WD-20261125-0003`).
+**Prasyarat:** alamat terisi, tidak ada lebih dari 3 penjemputan aktif.
 
-**Contoh:** saldo Rp150.000, ajukan Rp50.000 → saldo tampil Rp100.000, satu baris mutasi "Penarikan ditahan –Rp50.000".
+1. Buka **Penjemputan** → **Ajukan Penjemputan**.
+2. Pilih **tanggal** (tidak boleh tanggal lampau) dan **waktu** (Pagi/Siang/Sore).
+3. Periksa **alamat** (otomatis dari profil, bisa diubah untuk pengajuan ini).
+4. Isi catatan bila perlu (mis. "sampah di teras, pagar hijau").
+5. Estimasi berat bersifat opsional.
+6. Klik **Ajukan** → status **PENDING**.
 
-**Jika gagal:**
+**Hasil:** petugas melihat pengajuan di antrean. Saldo **tidak berubah** sampai petugas menimbang.
 
-| Pesan | Arti | Tindakan |
-|---|---|---|
-| "Nominal minimal Rp10.000" | di bawah batas | ubah nominal |
-| "Nominal harus kelipatan Rp1.000" | ada angka desimal/ratusan | bulatkan ke ribuan |
-| "Saldo tidak mencukupi" | nominal > saldo tersedia | kurangi nominal |
-| "Rekening wajib diisi untuk transfer" | metode transfer tanpa rekening | lengkapi data rekening |
+| Pesan | Arti |
+|---|---|
+| "Tanggal tidak boleh sebelum hari ini" | tanggal lampau |
+| "Maksimal 3 penjemputan aktif" | selesaikan/batalkan yang lain dulu |
+| "Alamat wajib diisi" | profil belum lengkap |
 
-### 4.7 Membatalkan Pengajuan
+### 4.7 Memantau & Membatalkan Penjemputan
 
-1. Buka **Penarikan**, cari pengajuan berstatus **PENDING**.
-2. Klik **Batalkan** dan konfirmasi.
+Status yang mungkin: `PENDING` → `APPROVED` → `COMPLETED`, atau `REJECTED`/`CANCELED`.
 
-**Hasil:** status **CANCELED**, saldo dikembalikan penuh, dan muncul mutasi "Pengembalian penarikan".
+- **PENDING**: menunggu review.
+- **APPROVED**: sudah dijadwalkan; lihat tanggal & petugas.
+- **COMPLETED**: sudah ditimbang; saldo bertambah dan setoran baru muncul.
+- **REJECTED**: ada alasan penolakan.
+- **CANCELED**: dibatalkan.
 
-> Pengajuan yang sudah **APPROVED** atau **PAID** tidak dapat dibatalkan sendiri; hubungi petugas/admin.
+Membatalkan hanya bisa saat `PENDING` atau `APPROVED`.
 
-### 4.8 Mengubah Profil
+### 4.8 Profil
 
-Menu **Profil** → ubah nama, telepon, alamat, RT/RW. Email dan nomor anggota tidak dapat diubah sendiri (harus lewat admin). Perubahan kata sandi memerlukan kata sandi lama.
+Ubah nama, telepon, alamat, RT/RW. Email dan nomor anggota hanya dapat diubah admin. Ganti kata sandi perlu kata sandi lama.
 
 ---
 
 ## 5. Alur Petugas
 
-### 5.1 Persiapan Buka Loket
+### 5.1 Mencatat Setoran di Loket
 
-1. Login dengan akun petugas.
-2. Pastikan dashboard menampilkan **antrean penarikan PENDING**.
-3. Siapkan timbangan; aplikasi menganggap berat dalam **kilogram** dan menyimpannya sebagai gram.
+1. **Setoran** → **Catat Setoran**.
+2. Cari nasabah dengan nama atau nomor anggota (`BS-2026-0003`).
+3. Untuk tiap jenis sampah:
+   - Pilih jenis (hanya jenis aktif).
+   - Isi berat kg (contoh `2,5`), gunakan tombol ±0,1 bila perlu.
+   - Sistem menampilkan harga acuan dan estimasi subtotal.
+4. Tambah baris bila ada jenis lain (maks 20, tidak boleh duplikat).
+5. Periksa **total kg** dan **estimasi total**.
+6. **Simpan**, lalu konfirmasi pada kalimat yang muncul.
 
-### 5.2 Mencatat Setoran (alur utama)
+**Hasil:** kode `DEP-YYYYMMDD-XXXX` dibuat, saldo nasabah bertambah sesuai **berat**, dan ledger mencatat satu mutasi.
 
-1. Buka menu **Setoran** → **Catat Setoran**.
-2. **Cari nasabah** dengan mengetik nama atau nomor anggota (mis. `BS-2026-0003`).
-3. Pilih nasabah dari daftar. Sistem menolak jika akun nasabah **nonaktif**.
-4. Untuk setiap jenis sampah:
-   - Pilih **jenis sampah** (hanya jenis aktif yang muncul).
-   - Isi **berat** dalam kg (contoh: `2,5`).
-   - Sistem menampilkan **harga aktif per kg** dan **subtotal** secara langsung.
-5. Tambahkan baris bila ada jenis lain (maksimal 20 baris, tidak boleh jenis yang sama dua kali).
-6. Periksa **total berat** dan **total rupiah**.
-7. Klik **Simpan Setoran**, lalu **Konfirmasi**.
+**Contoh:**
 
-**Hasil yang diharapkan:**
-
-- Setoran tersimpan dengan kode `DEP-YYYYMMDD-XXXX`.
-- Saldo nasabah bertambah sebesar total, dan tercatat di ledger.
-- Notifikasi menampilkan saldo terbaru nasabah.
-
-**Contoh perhitungan:**
-
-| Jenis | Berat | Harga aktif | Subtotal |
+| Jenis | Berat | Harga acuan | Estimasi |
 |---|---|---|---|
 | Botol PET | 2,5 kg | Rp4.500/kg | Rp11.250 |
 | Kardus | 1,2 kg | Rp2.500/kg | Rp3.000 |
-| **Total** | **3,7 kg** | | **Rp14.250** |
+| **Total** | **3,70 kg** | | **Rp14.250** |
 
-**Kesalahan yang harus dihindari:**
+Yang masuk saldo: **3,70 kg**. Rupiah hanya informasi.
+
+**Kesalahan umum:**
 
 | Situasi | Yang terjadi | Solusi |
 |---|---|---|
-| Berat 0 atau kosong | ditolak "Berat minimal 100 gram" | timbang ulang |
-| Jenis sama dipilih dua kali | ditolak "Jenis sampah tidak boleh duplikat" | gabungkan beratnya di satu baris |
-| Jenis sampah nonaktif | tidak muncul di pilihan | gunakan jenis aktif; hubungi admin |
-| Nasabah tidak ditemukan | pencarian kosong | pastikan nasabah sudah terdaftar |
-| Koneksi terputus saat menyimpan | tidak ada data tersimpan | ulangi; jangan mencatat dua kali tanpa memeriksa riwayat |
+| Berat 0 / kosong | ditolak "Berat minimal 0,1 kg" | timbang ulang |
+| Jenis sama dua kali | ditolak "Jenis sampah tidak boleh duplikat" | gabungkan beratnya |
+| Jenis nonaktif | tidak muncul | pakai jenis aktif |
+| Nasabah nonaktif | ditolak | aktifkan lewat admin |
+| Koneksi putus | data tidak tersimpan | ulangi, cek riwayat dulu |
 
-### 5.3 Membatalkan (Void) Setoran
+### 5.2 Membatalkan (Void) Setoran
 
-**Kapan dipakai:** salah input berat, salah pilih nasabah, salah jenis.
+1. Buka detail setoran → **Void**.
+2. Isi alasan (5–300 karakter) → konfirmasi.
 
-1. Buka **Setoran**, cari setoran yang dimaksud.
-2. Buka detail → klik **Void**.
-3. Isi alasan (5–300 karakter) → konfirmasi.
+**Aturan:** petugas hanya setoran miliknya dan ≤24 jam; admin kapan saja; gagal bila saldo menjadi negatif; setoran `VOID` tidak bisa di-void lagi.
 
-**Aturan:**
+**Efek:** saldo berkurang sebesar berat setoran, muncul mutasi "Void setoran".
 
-- Petugas hanya dapat void setoran **yang ia catat sendiri** dan **masih dalam 24 jam**.
-- Admin dapat void setoran kapan saja.
-- Void **gagal** jika saldo nasabah sudah terpakai sehingga saldo akan menjadi minus. Dalam kasus itu, catat setoran koreksi (selisih) atau minta admin menyesuaikan.
-- Setoran yang sudah **VOID** tidak dapat di-void lagi.
+### 5.3 Menangani Penjemputan
 
-**Hasil:** status menjadi **VOID**, saldo berkurang sebesar nilai setoran, dan muncul mutasi "Koreksi setoran".
+1. Buka **Penjemputan**, tab **Menunggu**.
+2. Periksa alamat, tanggal, dan catatan warga.
+3. **Setujui** → tentukan petugas & jadwal → status `APPROVED`. Atau **Tolak** dengan alasan.
+4. Saat tiba di rumah: timbang, lalu buka detail → **Selesaikan**.
+5. Masukkan jenis dan berat hasil timbangan → simpan.
 
-### 5.4 Memproses Penarikan
+**Hasil:** penjemputan `COMPLETED`, satu setoran otomatis dibuat, saldo warga bertambah.
 
-1. Buka menu **Penarikan** → tab **PENDING**.
-2. Periksa nominal, metode, dan rekening nasabah.
-3. Pilih tindakan:
-   - **Setujui** → status menjadi **APPROVED** (dana belum diserahkan).
-   - **Tolak** → isi alasan → status **REJECTED**, saldo otomatis dikembalikan.
-4. Setelah dana benar-benar diserahkan/ditransfer, klik **Tandai Dibayar** pada pengajuan **APPROVED**.
+> Selesaikan hanya sekali. Sistem menolak penyelesaian kedua agar saldo tidak dobel.
 
-**Urutan status yang benar:** `PENDING → APPROVED → PAID`, atau `PENDING → REJECTED`.
+### 5.4 Mendata Rumah
 
-> **Penting:** tombol **Tandai Dibayar** tidak boleh diklik sebelum uang benar-benar diserahkan. Aplikasi tidak memproses transfer otomatis.
+1. **Rumah** → **Tambah Rumah**.
+2. Isi nama kepala keluarga, jumlah anggota, alamat, RT, RW, kelurahan.
+3. Simpan. Nama + RT + RW tidak boleh sama persis dengan data yang sudah ada.
 
-### 5.5 Menutup Loket (akhir hari)
+Gunakan menu ini untuk rumah yang belum menjadi nasabah — data tetap berguna untuk pemetaan wilayah.
 
-1. Buka menu **Setoran**, filter tanggal **hari ini**, cocokkan jumlah transaksi dengan catatan fisik.
-2. Buka **Penarikan**, pastikan tidak ada antrean PENDING yang terlewat.
-3. Laporkan selisih ke admin; jangan melakukan koreksi dengan menghapus data — gunakan void.
+### 5.5 Mencatat Pemilahan Bulanan
+
+1. **Pemilahan** → pilih **periode** (bulan) dan **RT**.
+2. Daftar rumah muncul; yang belum diisi ditandai.
+3. Untuk tiap rumah: pilih **Ya/Tidak memilah**, isi **organik**, **anorganik**, **residu** (kg).
+4. **Simpan & Lanjut**.
+
+**Efek:** rekap RT langsung berubah. Menyimpan periode yang sama akan memperbarui data, bukan menduplikasi.
+
+**Catatan:** rumah tanpa catatan tidak dihitung sebagai 0 — ia dianggap "belum didata", agar persentase tidak menyesatkan.
+
+### 5.6 Mencatat Kegiatan
+
+1. **Kegiatan** → **Tambah**.
+2. Isi tanggal, kategori (Sosialisasi/Pendampingan/Pendataan/Koordinasi/Pelatihan/Lainnya), judul, deskripsi, volume & satuan, tautan bukti (opsional).
+3. Simpan.
+
+Kegiatan hanya dapat diubah oleh pembuatnya; admin dapat mengubah semua.
+
+### 5.7 Menutup Loket
+
+- [ ] Filter setoran hari ini, cocokkan dengan catatan timbangan.
+- [ ] Cek penjemputan yang belum diselesaikan.
+- [ ] Laporkan selisih ke admin; koreksi lewat void, bukan menghapus data.
 
 ---
 
 ## 6. Alur Admin
 
-### 6.1 Mengelola Pengguna
+### 6.1 Pengguna
 
-1. Buka menu **Pengguna**.
-2. Gunakan filter peran (Admin/Petugas/Nasabah) dan status (Aktif/Nonaktif).
-3. Untuk menambah petugas/admin: **Tambah Pengguna** → isi data → pilih peran.
-4. Untuk menonaktifkan: buka detail → **Nonaktifkan**.
-5. Untuk mengaktifkan kembali: **Aktifkan**.
+- Filter peran/status; tambah petugas/admin; aktif/nonaktifkan akun.
+- Akun nonaktif tidak bisa login, tetapi riwayatnya tetap ada.
+- Admin tidak dapat menonaktifkan dirinya sendiri.
 
-**Aturan penting:**
+### 6.2 Jenis Sampah & Harga Acuan
 
-- Menonaktifkan akun **tidak menghapus** riwayat setoran/penarikan. Akun nonaktif tidak bisa login.
-- Admin tidak dapat menonaktifkan akunnya sendiri.
-- Email dan nomor anggota nasabah hanya dapat diubah oleh admin.
+1. **Jenis Sampah** → **Tambah**: kode (PET), nama (Botol PET), kategori (Plastik/Kertas/Logam/Kaca/Organik/Lainnya).
+2. Untuk mengubah nilai estimasi: buka jenis → **Tambah Harga** → isi harga per kg dan tanggal berlaku.
+3. Harga lama tidak diedit; sistem menyimpan riwayat.
 
-### 6.2 Mengelola Jenis Sampah
+**Efek:** harga hanya memengaruhi estimasi setoran **baru**. Setoran lama tetap memakai harga saat transaksi.
 
-1. Buka **Jenis Sampah** → **Tambah**.
-2. Isi kode (mis. `PET`), nama (mis. `Botol PET`), kategori (plastik/kertas/logam/organik), dan satuan.
-3. Simpan. Kode dan nama harus unik.
-4. Untuk menonaktifkan jenis: buka detail → **Nonaktifkan**.
+### 6.3 Memantau Penjemputan
 
-**Efek:** jenis nonaktif tidak muncul saat petugas mencatat setoran baru, tetapi tetap tampil di riwayat dan laporan lama.
+Lihat semua pengajuan, pastikan tidak ada yang menggantung. Admin juga bisa menyetujui dan menyelesaikan.
 
-### 6.3 Mengubah Harga
+### 6.4 Laporan
 
-1. Buka **Jenis Sampah** → pilih jenis → **Tambah Harga**.
-2. Isi **harga per kg** dan **tanggal berlaku**.
-3. Simpan.
+1. **Laporan** → pilih periode.
+2. Lihat: total setoran, total berat (kg), estimasi nilai, jumlah nasabah aktif, saldo agregat, rumah terdata, kg residu, dan rekap per RT.
+3. Grafik berat per jenis sampah membantu melihat jenis paling produktif.
 
-**Aturan:**
+### 6.5 Halaman Publik
 
-- Harga lama tidak diedit; sistem menyimpan riwayat.
-- Satu jenis hanya boleh punya satu harga untuk tanggal yang sama.
-- Setoran yang sudah tercatat **tidak berubah** meskipun harga baru ditambahkan.
-- Harga yang dipakai adalah harga terbaru dengan tanggal berlaku ≤ tanggal setoran.
+Menu **Publik** menampilkan pratinjau halaman yang bisa diakses warga tanpa login: kg terkelola, residu, persentase rumah memilah, dan kabar kegiatan.
 
-### 6.4 Mengawasi Setoran
-
-- Admin melihat seluruh setoran semua petugas.
-- Filter dapat memakai tanggal, jenis sampah, status, atau nama nasabah.
-- Void oleh admin digunakan untuk koreksi di luar batas 24 jam petugas.
-
-### 6.5 Melihat Laporan
-
-1. Buka **Laporan**.
-2. Pilih periode (default bulan berjalan).
-3. Lihat:
-   - Total setoran (jumlah transaksi, berat, nilai).
-   - Total penarikan yang sudah dibayar.
-   - Jumlah nasabah aktif.
-   - Saldo agregat seluruh nasabah.
-   - Grafik dan tabel rekap per jenis sampah.
-
-**Kegunaan:** dasar penyusunan laporan bulanan RW, pengecekan saldo agregat, dan evaluasi jenis sampah paling produktif.
+**Aturan:** halaman publik **tidak boleh** memuat nama kepala keluarga, alamat, atau email.
 
 ---
 
-## 7. Alur End-to-End Lengkap (contoh nyata)
+## 7. Alur End-to-End (contoh)
 
-**Skenario:** Bu Siti (nasabah) menyetor sampah, lalu menarik saldo.
+**Skenario:** Bu Siti menyetor di loket, lalu meminta penjemputan.
 
-| Langkah | Pelaku | Tindakan | Status sistem | Saldo Bu Siti |
+| Langkah | Pelaku | Tindakan | Status | Saldo Bu Siti |
 |---|---|---|---|---|
-| 1 | Bu Siti | Daftar akun, dapat nomor `BS-2026-0003` | akun aktif | Rp0 |
-| 2 | Pak Budi (petugas) | Cari `BS-2026-0003`, input PET 2,5 kg dan kardus 1,2 kg | setoran `DEP-20261125-0007` CONFIRMED | Rp14.250 |
-| 3 | Bu Siti | Buka dashboard | — | Rp14.250 |
-| 4 | Bu Siti | Ajukan penarikan Rp10.000 (tunai) | penarikan `WD-20261125-0001` PENDING | Rp4.250 (ditahan) |
-| 5 | Admin | Setujui pengajuan | APPROVED | Rp4.250 |
-| 6 | Admin | Serahkan uang, tandai dibayar | PAID | Rp4.250 |
-| 7 | Bu Siti | Cek ledger | — | melihat 3 mutasi: +14.250, −10.000, dan saldo akhir |
-
-Jika pada langkah 5 pengajuan ditolak, saldo kembali menjadi Rp14.250 dengan keterangan "Pengembalian penarikan".
+| 1 | Bu Siti | Daftar, dapat `BS-2026-0003` | aktif | 0 kg |
+| 2 | Pak Budi | Catat setoran PET 2,5 kg + kardus 1,2 kg | `DEP-…-0007` CONFIRMED | 3,70 kg |
+| 3 | Bu Siti | Buka dashboard | — | 3,70 kg (estimasi Rp14.250) |
+| 4 | Bu Siti | Ajukan penjemputan tanggal besok, pagi | `PU-…-0001` PENDING | 3,70 kg (tidak berubah) |
+| 5 | Admin | Setujui, jadwalkan Pak Budi | APPROVED | 3,70 kg |
+| 6 | Pak Budi | Datang, timbang 5,25 kg (PET 4,2 + kertas 1,05) | COMPLETED + setoran baru | 8,95 kg |
+| 7 | Bu Siti | Cek riwayat | — | melihat 2 setoran dan 2 mutasi masuk |
 
 ---
 
 ## 8. Arti Status
 
-### 8.1 Status setoran
+### 8.1 Setoran
 
-| Status | Arti | Bisa diubah? |
+| Status | Arti | Bisa diubah |
 |---|---|---|
-| `CONFIRMED` | Setoran sah, saldo sudah masuk | ya, lewat void |
-| `VOID` | Setoran dibatalkan, saldo sudah ditarik kembali | tidak |
+| `CONFIRMED` | sah, saldo sudah masuk | ya, lewat void |
+| `VOID` | dibatalkan, saldo ditarik kembali | tidak |
 
-### 8.2 Status penarikan
+### 8.2 Penjemputan
 
-| Status | Arti | Saldo | Aksi berikutnya |
+| Status | Arti | Saldo | Aksi berikut |
 |---|---|---|---|
-| `PENDING` | Menunggu review, dana ditahan | sudah berkurang | setujui / tolak / batalkan |
-| `APPROVED` | Disetujui, belum dibayar | sudah berkurang | tandai dibayar |
-| `PAID` | Dana sudah diserahkan | sudah berkurang | selesai |
-| `REJECTED` | Ditolak admin | dikembalikan | selesai |
-| `CANCELED` | Dibatalkan nasabah | dikembalikan | selesai |
+| `PENDING` | menunggu review | belum berubah | setujui / tolak / batalkan |
+| `APPROVED` | dijadwalkan | belum berubah | selesaikan (timbang) / batalkan |
+| `COMPLETED` | sudah ditimbang | bertambah | selesai |
+| `REJECTED` | ditolak | tidak berubah | selesai |
+| `CANCELED` | dibatalkan warga | tidak berubah | selesai |
 
-### 8.3 Status akun
+### 8.3 Akun
 
-| Status | Arti |
-|---|---|
-| `ACTIVE` | dapat login dan bertransaksi |
-| `INACTIVE` | tidak dapat login; riwayat tetap tersimpan |
+`ACTIVE` dapat login; `INACTIVE` tidak, riwayat tetap tersimpan.
 
 ---
 
-## 9. Aturan Bisnis yang Perlu Diketahui Semua Pengguna
+## 9. Aturan yang Perlu Diketahui
 
-1. **Minimal penarikan Rp10.000**, harus kelipatan Rp1.000, maksimal sebesar saldo tersedia.
-2. **Saldo ditahan saat pengajuan**, bukan saat disetujui.
-3. **Satu setoran boleh berisi beberapa jenis sampah**, maksimal 20 baris, tanpa jenis duplikat.
-4. **Berat minimal per item 100 gram**, maksimal 500 kg.
-5. **Harga disalin saat setoran dibuat** — perubahan harga tidak retroaktif.
-6. **Setoran hanya oleh petugas/admin**; nasabah tidak dapat mengubah berat atau jenis.
-7. **Void petugas dibatasi 24 jam dan hanya untuk setoran miliknya**.
-8. **Void ditolak bila saldo nasabah tidak cukup** untuk ditarik kembali.
-9. **Semua mutasi saldo tercatat permanen** dan tidak dapat dihapus.
-10. **Data nasabah hanya dapat diakses nasabah tersebut, petugas, dan admin.**
+1. Saldo dalam **kilogram**, bukan rupiah.
+2. Rupiah yang tampil adalah **estimasi** memakai harga acuan terakhir.
+3. Berat per item 0,1–500 kg; satu setoran maksimal 20 jenis.
+4. Harga dikunci saat setoran dibuat — perubahan harga tidak retroaktif.
+5. Setoran hanya dicatat petugas/admin.
+6. Void petugas: hanya setoran sendiri, maksimal 24 jam.
+7. Void ditolak bila saldo menjadi negatif.
+8. Maksimal 3 penjemputan aktif per nasabah.
+9. Satu penjemputan hanya bisa diselesaikan sekali.
+10. Data rumah hanya untuk petugas/admin; halaman publik hanya agregat.
 
 ---
 
-## 10. Penanganan Masalah Umum
+## 10. Penanganan Masalah
 
-| Gejala | Kemungkinan penyebab | Tindakan |
+| Gejala | Penyebab | Tindakan |
 |---|---|---|
-| Tidak bisa login | akun nonaktif / salah sandi / kena rate limit | hubungi admin; tunggu 15 menit bila rate limit |
-| Dashboard kosong | sesi kedaluwarsa | login ulang |
-| "Tidak berhak mengakses" | membuka menu di luar peran | gunakan akun sesuai peran |
-| "Data tidak ditemukan" pada detail | data milik pengguna lain atau sudah dihapus | pastikan ID/kode benar |
-| Saldo tidak bertambah setelah setoran | setoran berstatus VOID atau belum dikonfirmasi | cek riwayat & status |
-| Tidak bisa ajukan penarikan | saldo tersedia kurang (sebagian ditahan pengajuan lain) | cek penarikan PENDING |
-| Penarikan PENDING terlalu lama | belum direview | hubungi petugas/admin |
-| Harga tidak berubah di form | harga baru berlaku di tanggal mendatang | cek tanggal berlaku |
-| Tombol void tidak muncul | bukan pencatat, lewat 24 jam, atau status VOID | minta admin melakukan void |
+| Tidak bisa login | akun nonaktif / sandi salah / rate limit | hubungi admin; tunggu 15 menit |
+| Saldo tidak bertambah | setoran VOID / penjemputan belum selesai | cek riwayat & status |
+| Tidak bisa ajukan penjemputan | sudah 3 aktif / tanggal lampau / alamat kosong | selesaikan yang aktif, lengkapi profil |
+| Tombol Selesaikan tidak muncul | status bukan APPROVED / bukan petugas | periksa status |
+| Rekap RT kosong | belum ada catatan periode itu | input pemilahan |
+| Persentase terlihat aneh | sedikit rumah terdata | lihat jumlah rumah, bukan hanya persen |
+| Estimasi berbeda dari perkiraan | harga acuan berubah | cek tanggal berlaku harga |
+| Data rumah duplikat | nama+RT+RW sama | ubah salah satu atau gunakan data yang ada |
 
-**Prinsip penanganan:** jangan pernah memperbaiki data dengan menghapus atau mengubah langsung di database. Gunakan void, penolakan, atau pembatalan agar jejak audit tetap utuh.
+**Prinsip:** jangan memperbaiki data langsung di database. Gunakan void, pembatalan, atau pembaruan resmi agar jejak audit tetap utuh.
 
 ---
 
-## 11. SOP Harian Singkat
+## 11. SOP Harian
 
-### Pembukaan (petugas)
+**Pembukaan (petugas)**
+- [ ] Login, cek antrean penjemputan.
+- [ ] Pastikan jenis sampah & harga acuan terbaru sudah benar.
 
-- [ ] Login dan pastikan nama petugas benar.
-- [ ] Cek antrean penarikan PENDING.
-- [ ] Pastikan timbangan dan daftar jenis sampah sesuai.
-
-### Saat melayani (petugas)
-
+**Melayani**
 - [ ] Cari nasabah dengan nama/kode, bukan menebak.
-- [ ] Bacakan berat dan total sebelum menyimpan.
-- [ ] Konfirmasi ke nasabah setelah saldo bertambah.
-- [ ] Untuk penarikan: uang diserahkan **sebelum** menandai PAID.
+- [ ] Bacakan berat dan estimasi sebelum menyimpan.
+- [ ] Beri tahu saldo baru setelah tersimpan.
 
-### Penutupan (petugas)
+**Penutupan**
+- [ ] Cocokkan setoran hari ini dengan catatan timbangan.
+- [ ] Pastikan tidak ada penjemputan APPROVED yang terlewat.
 
-- [ ] Cocokkan jumlah setoran hari ini dengan catatan fisik.
-- [ ] Pastikan tidak ada penarikan PENDING yang terlewat.
-- [ ] Laporkan selisih ke admin.
-
-### Mingguan/bulanan (admin)
-
-- [ ] Periksa saldo agregat vs total kewajiban.
-- [ ] Perbarui harga jenis sampah bila perlu (berlaku tanggal baru).
-- [ ] Tinjau setoran yang di-void dan alasannya.
-- [ ] Unduh/susun laporan periode.
-- [ ] Tinjau akun nonaktif dan pengguna baru.
+**Bulanan (admin)**
+- [ ] Periksa rumah yang belum didata.
+- [ ] Tinjau void dan alasannya.
+- [ ] Perbarui harga acuan bila perlu.
+- [ ] Susun laporan periode dan periksa halaman publik.
 
 ---
 
 ## 12. FAQ
 
-**Apakah nasabah bisa menyetor tanpa datang ke loket?**
-Belum. Setoran harus ditimbang dan dicatat petugas.
+**Apakah saldo bisa ditukar uang?**
+Tidak. Saldo adalah berat sampah yang sudah disetor. Nilai rupiah hanya estimasi.
 
-**Apakah saldo bisa menjadi minus?**
-Tidak. Sistem menolak transaksi yang membuat saldo negatif, termasuk saat void.
+**Kenapa ada angka rupiah kalau tidak bisa ditarik?**
+Sebagai gambaran nilai ekonomi sampah, untuk laporan, dan sebagai persiapan bila kelak bank sampah punya kas.
 
-**Kenapa saldo langsung berkurang saat saya baru mengajukan penarikan?**
-Dana ditahan agar Anda tidak mengajukan melebihi saldo. Jika ditolak/dibatalkan, dana kembali otomatis.
+**Apakah penjemputan langsung menambah saldo?**
+Tidak. Saldo bertambah setelah petugas menimbang dan menyelesaikan penjemputan.
 
-**Bisakah harga lama dipakai untuk setoran hari ini?**
-Tidak. Yang dipakai adalah harga dengan tanggal berlaku terbaru yang tidak melewati tanggal setoran.
+**Bisakah berat diubah setelah setoran disimpan?**
+Tidak diubah, tetapi di-void lalu dicatat ulang.
 
-**Bisakah setoran yang salah dihapus?**
-Tidak dihapus, tetapi di-void. Void mencatat mutasi balik dan tetap terlihat di riwayat.
+**Apakah data rumah warga terlihat publik?**
+Tidak. Halaman publik hanya menampilkan angka agregat.
 
-**Apakah data hilang jika akun dinonaktifkan?**
-Tidak. Riwayat tetap ada; hanya akses login yang dicabut.
+**Apakah warga wajib memakai aplikasi?**
+Tidak. Warga cukup melihat saldo; petugas yang mengoperasikan pencatatan.
 
 **Berapa lama sesi login?**
-Access token 15 menit dan diperbarui otomatis selama Anda aktif; refresh token berlaku 7 hari.
-
-**Apakah laporan bisa diakses petugas?**
-Tidak. Laporan hanya untuk admin.
+Access token 15 menit (diperbarui otomatis), refresh token 7 hari.
 
 ---
 
-## 13. Checklist Pelatihan Pengguna
+## 13. Checklist Pelatihan
 
 **Nasabah**
-
-- [ ] Berhasil daftar dan login.
-- [ ] Menemukan saldo dan riwayat setoran.
-- [ ] Mengajukan penarikan dan memahami status PENDING.
-- [ ] Membatalkan pengajuan sendiri.
+- [ ] Daftar dan login.
+- [ ] Menemukan saldo kg dan riwayat.
+- [ ] Mengajukan penjemputan dan membaca statusnya.
+- [ ] Membatalkan pengajuan.
 
 **Petugas**
-
-- [ ] Mencatat setoran 2 jenis sampah dengan total benar.
-- [ ] Menjelaskan snapshot harga ke nasabah.
-- [ ] Melakukan void setoran sendiri dan memahami batas 24 jam.
-- [ ] Memproses penarikan dari PENDING sampai PAID.
+- [ ] Mencatat setoran 2 jenis dengan total benar (3,70 kg).
+- [ ] Menjelaskan beda saldo kg vs estimasi rupiah.
+- [ ] Void setoran sendiri dan memahami batas 24 jam.
+- [ ] Menyelesaikan penjemputan sampai saldo bertambah.
 
 **Admin**
-
-- [ ] Menambah petugas baru dan menonaktifkan nasabah.
-- [ ] Menambah jenis sampah dan harga baru.
-- [ ] Menemukan setoran berdasarkan filter.
-- [ ] Membaca laporan periode dan mencocokkan total.
+- [ ] Menambah petugas dan menonaktifkan nasabah.
+- [ ] Menambah jenis sampah dan harga acuan baru.
+- [ ] Membaca laporan periode dan rekap RT.
+- [ ] Memastikan halaman publik tidak memuat nama warga.
