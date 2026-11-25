@@ -1,0 +1,293 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  PETUGAS
+  NASABAH
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum DepositStatus {
+  CONFIRMED
+  VOID
+}
+
+enum PickupStatus {
+  PENDING
+  APPROVED
+  COMPLETED
+  REJECTED
+  CANCELED
+}
+
+enum LedgerDirection {
+  CREDIT
+  DEBIT
+}
+
+enum LedgerRefType {
+  DEPOSIT
+  DEPOSIT_VOID
+}
+
+enum WasteCategory {
+  PLASTIK
+  KERTAS
+  LOGAM
+  KACA
+  ORGANIK
+  LAINNYA
+}
+
+enum ActivityCategory {
+  SOSIALISASI
+  PENDAMPINGAN
+  PENDATAAN
+  KOORDINASI
+  PELATIHAN
+  LAINNYA
+}
+
+model User {
+  id           String     @id @default(cuid())
+  name         String
+  email        String     @unique
+  passwordHash String
+  phone        String?
+  role         Role       @default(NASABAH)
+  status       UserStatus @default(ACTIVE)
+  memberCode   String?    @unique
+  address      String?
+  rt           String?
+  rw           String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  account           MemberAccount?
+  deposits          Deposit[]       @relation("DepositNasabah")
+  depositsAsOfficer Deposit[]       @relation("DepositOfficer")
+  voids             Deposit[]       @relation("DepositVoider")
+  pickups           Pickup[]        @relation("PickupNasabah")
+  pickupsAsOfficer  Pickup[]        @relation("PickupOfficer")
+  refreshTokens     RefreshToken[]
+  activities        Activity[]
+  sortingRecords    SortingRecord[]
+
+  @@index([role, status])
+  @@map("users")
+}
+
+model MemberAccount {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  balanceGram BigInt   @default(0)
+  updatedAt   DateTime @updatedAt
+
+  user   User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ledger BalanceLedger[]
+
+  @@map("member_accounts")
+}
+
+model WasteType {
+  id          String        @id @default(cuid())
+  code        String        @unique
+  name        String        @unique
+  category    WasteCategory
+  description String?
+  isActive    Boolean       @default(true)
+  createdAt   DateTime      @default(now())
+
+  prices       WastePrice[]
+  depositItems DepositItem[]
+
+  @@index([category, isActive])
+  @@map("waste_types")
+}
+
+model WastePrice {
+  id            String   @id @default(cuid())
+  wasteTypeId   String
+  pricePerKg    BigInt
+  effectiveFrom DateTime @db.Date
+  createdAt     DateTime @default(now())
+
+  wasteType WasteType @relation(fields: [wasteTypeId], references: [id], onDelete: Cascade)
+
+  @@unique([wasteTypeId, effectiveFrom])
+  @@index([wasteTypeId, effectiveFrom])
+  @@map("waste_prices")
+}
+
+model Deposit {
+  id              String        @id @default(cuid())
+  code            String        @unique
+  nasabahId       String
+  officerId       String
+  pickupId        String?       @unique
+  depositedAt     DateTime      @default(now())
+  totalWeightGram BigInt
+  estimatedValue  BigInt
+  status          DepositStatus @default(CONFIRMED)
+  voidReason      String?
+  voidedById      String?
+  voidedAt        DateTime?
+  createdAt       DateTime      @default(now())
+
+  nasabah  User          @relation("DepositNasabah", fields: [nasabahId], references: [id])
+  officer  User          @relation("DepositOfficer", fields: [officerId], references: [id])
+  voidedBy User?         @relation("DepositVoider", fields: [voidedById], references: [id])
+  pickup   Pickup?       @relation(fields: [pickupId], references: [id])
+  items    DepositItem[]
+
+  @@index([nasabahId, depositedAt])
+  @@index([officerId])
+  @@index([status])
+  @@index([depositedAt])
+  @@map("deposits")
+}
+
+model DepositItem {
+  id                String @id @default(cuid())
+  depositId         String
+  wasteTypeId       String
+  weightGram        BigInt
+  unitPricePerKg    BigInt
+  estimatedSubtotal BigInt
+
+  deposit   Deposit   @relation(fields: [depositId], references: [id], onDelete: Cascade)
+  wasteType WasteType @relation(fields: [wasteTypeId], references: [id])
+
+  @@unique([depositId, wasteTypeId])
+  @@index([wasteTypeId])
+  @@map("deposit_items")
+}
+
+model BalanceLedger {
+  id              String          @id @default(cuid())
+  accountId       String
+  direction       LedgerDirection
+  weightDeltaGram BigInt
+  weightAfterGram BigInt
+  refType         LedgerRefType
+  refId           String
+  note            String?
+  createdAt       DateTime        @default(now())
+
+  account MemberAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([refType, refId])
+  @@index([accountId, createdAt])
+  @@map("balance_ledger")
+}
+
+model Pickup {
+  id                  String       @id @default(cuid())
+  code                String       @unique
+  nasabahId           String
+  requestedDate       DateTime     @db.Date
+  timeWindow          String
+  address             String
+  note                String?
+  estimatedWeightGram BigInt?
+  status              PickupStatus @default(PENDING)
+  officerId           String?
+  scheduledAt         DateTime?
+  rejectionReason     String?
+  depositId           String?      @unique
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  nasabah User     @relation("PickupNasabah", fields: [nasabahId], references: [id])
+  officer User?    @relation("PickupOfficer", fields: [officerId], references: [id])
+  deposit Deposit?
+
+  @@index([nasabahId, status])
+  @@index([status, requestedDate])
+  @@map("pickups")
+}
+
+model Household {
+  id          String   @id @default(cuid())
+  headName    String
+  memberCount Int      @default(1)
+  address     String
+  rt          String
+  rw          String
+  kelurahan   String
+  note        String?
+  createdAt   DateTime @default(now())
+
+  records SortingRecord[]
+
+  @@unique([headName, rt, rw])
+  @@index([rt, rw])
+  @@map("households")
+}
+
+model SortingRecord {
+  id            String   @id @default(cuid())
+  householdId   String
+  period        String
+  isSorting     Boolean  @default(false)
+  organicGram   BigInt   @default(0)
+  inorganicGram BigInt   @default(0)
+  residueGram   BigInt   @default(0)
+  recordedById  String
+  note          String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  household  Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  recordedBy User      @relation(fields: [recordedById], references: [id])
+
+  @@unique([householdId, period])
+  @@index([period])
+  @@map("sorting_records")
+}
+
+model Activity {
+  id          String           @id @default(cuid())
+  userId      String
+  date        DateTime         @db.Date
+  category    ActivityCategory
+  title       String
+  description String
+  quantity    Int?
+  unit        String?
+  evidenceUrl String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+  @@index([category, date])
+  @@map("activities")
+}
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  jti       String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}

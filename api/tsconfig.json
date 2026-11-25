@@ -1,0 +1,15 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "noEmit": true,
+    "types": ["node"],
+    "baseUrl": ".",
+    "paths": {
+      "@rekampilah/shared": ["../packages/shared/src/index.ts"],
+      "@rekampilah/shared/*": ["../packages/shared/src/*"]
+    }
+  },
+  "include": ["src", "prisma", "tests"]
+}

@@ -1,0 +1,120 @@
+@startuml Use-Case-Rekam-Pilah
+title Use Case Diagram — Rekam Pilah
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+skinparam usecase {
+  BackgroundColor #EEFBF3
+  BorderColor #17864B
+  ArrowColor #116B3C
+}
+
+actor "Nasabah" as NASABAH
+actor "Petugas" as PETUGAS
+actor "Admin" as ADMIN
+actor "Pengunjung" as PUBLIK
+
+ADMIN --|> PETUGAS
+PETUGAS --|> NASABAH
+
+rectangle "Rekam Pilah" {
+
+  package "Autentikasi & Akun" {
+    usecase "Daftar akun nasabah" as UC01
+    usecase "Masuk" as UC02
+    usecase "Keluar" as UC03
+    usecase "Perbarui sesi (refresh)" as UC04
+    usecase "Ubah profil" as UC05
+    usecase "Kelola pengguna" as UC06
+  }
+
+  package "Bank Sampah" {
+    usecase "Lihat saldo & mutasi" as UC07
+    usecase "Lihat riwayat setoran" as UC08
+    usecase "Catat setoran" as UC09
+    usecase "Tentukan harga acuan\nyang berlaku" as UC10
+    usecase "Void setoran" as UC11
+    usecase "Ajukan penjemputan" as UC12
+    usecase "Batalkan penjemputan" as UC13
+    usecase "Setujui / tolak penjemputan" as UC14
+    usecase "Selesaikan penjemputan\n(timbang)" as UC15
+  }
+
+  package "Manajemen Sampah" {
+    usecase "Kelola data rumah" as UC16
+    usecase "Catat pemilahan bulanan" as UC17
+    usecase "Catat kegiatan berbukti" as UC18
+    usecase "Lihat dasbor residu per RT" as UC19
+  }
+
+  package "Laporan & Publik" {
+    usecase "Lihat laporan periode" as UC20
+    usecase "Lihat rekap per jenis sampah" as UC21
+    usecase "Lihat statistik publik" as UC22
+  }
+
+  package "Master Data" {
+    usecase "Kelola jenis sampah" as UC23
+    usecase "Kelola harga acuan" as UC24
+  }
+}
+
+' --- Nasabah ---
+NASABAH --> UC01
+NASABAH --> UC02
+NASABAH --> UC03
+NASABAH --> UC05
+NASABAH --> UC07
+NASABAH --> UC08
+NASABAH --> UC12
+NASABAH --> UC13
+
+' --- Petugas ---
+PETUGAS --> UC09
+PETUGAS --> UC11
+PETUGAS --> UC14
+PETUGAS --> UC15
+PETUGAS --> UC16
+PETUGAS --> UC17
+PETUGAS --> UC18
+PETUGAS --> UC19
+
+' --- Admin ---
+ADMIN --> UC06
+ADMIN --> UC20
+ADMIN --> UC21
+ADMIN --> UC23
+ADMIN --> UC24
+
+' --- Publik ---
+PUBLIK --> UC22
+
+' --- Relasi antar use case ---
+UC07 .> UC02 : <<include>>
+UC08 .> UC02 : <<include>>
+UC12 .> UC02 : <<include>>
+UC09 .> UC10 : <<include>>
+UC15 .> UC09 : <<include>>
+UC11 .> UC09 : <<extend>>
+UC14 .> UC12 : <<extend>>
+UC03 .> UC04 : <<include>>
+UC20 .> UC21 : <<extend>>
+UC22 .> UC19 : <<include>>
+
+note right of UC11
+  Petugas hanya boleh void
+  setoran miliknya, maksimal 24 jam.
+  Admin tanpa batas waktu.
+end note
+
+note bottom of UC22
+  Hanya agregat.
+  Tanpa nama, alamat, atau email warga.
+end note
+
+note bottom of UC15
+  Menghasilkan tepat satu setoran
+  dan menambah saldo berat.
+end note
+
+@enduml
