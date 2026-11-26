@@ -27,21 +27,45 @@ export const voidDepositSchema = z.object({
   reason: z.string().trim().min(5, 'Alasan minimal 5 karakter').max(300),
 });
 
+const dateRangeFields = {
+  from: z.string().date().optional(),
+  to: z.string().date().optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+};
+
+const validDateRange = (value: { from?: string; to?: string }) =>
+  !value.from || !value.to || value.from <= value.to;
+
+const dateRangeError = {
+  message: 'Tanggal awal tidak boleh melewati tanggal akhir',
+  path: ['from'],
+};
+
 export const listDepositsQuery = z
   .object({
     nasabahId: z.string().cuid().optional(),
     wasteTypeId: z.string().cuid().optional(),
     status: z.enum(['CONFIRMED', 'VOID']).optional(),
     q: z.string().trim().max(100).optional(),
-    from: z.string().date().optional(),
-    to: z.string().date().optional(),
-    page: z.coerce.number().int().min(1).default(1),
-    limit: z.coerce.number().int().min(1).max(100).default(20),
+    ...dateRangeFields,
   })
-  .refine((value) => !value.from || !value.to || value.from <= value.to, {
-    message: 'Tanggal awal tidak boleh melewati tanggal akhir',
-    path: ['from'],
-  });
+  .refine(validDateRange, dateRangeError);
+
+export const meDepositsQuery = z
+  .object({
+    wasteTypeId: z.string().cuid().optional(),
+    status: z.enum(['CONFIRMED', 'VOID']).optional(),
+    q: z.string().trim().max(100).optional(),
+    ...dateRangeFields,
+  })
+  .refine(validDateRange, dateRangeError);
+
+export const meLedgerQuery = z
+  .object({
+    ...dateRangeFields,
+  })
+  .refine(validDateRange, dateRangeError);
 
 export type CreateDepositInput = z.infer<typeof createDepositSchema>;
 export type VoidDepositInput = z.infer<typeof voidDepositSchema>;

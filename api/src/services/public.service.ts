@@ -1,7 +1,14 @@
 import { prisma } from '../config/prisma';
 import { gramToKg, toNumber } from '../utils/weight';
 
-export async function stats() {
+const CACHE_TTL_MS = 60_000;
+let cachedStats: { value: Awaited<ReturnType<typeof computeStats>>; expiresAt: number } | null = null;
+
+export function clearPublicStatsCache() {
+  cachedStats = null;
+}
+
+async function computeStats() {
   const now = new Date();
   const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
@@ -47,4 +54,15 @@ export async function stats() {
       estimatedValue: toNumber(depositAgg._sum.estimatedValue ?? 0n),
     },
   };
+}
+
+export async function stats() {
+  const now = Date.now();
+  if (cachedStats && cachedStats.expiresAt > now) {
+    return cachedStats.value;
+  }
+
+  const value = await computeStats();
+  cachedStats = { value, expiresAt: now + CACHE_TTL_MS };
+  return value;
 }

@@ -1,5 +1,8 @@
-import { apiGet } from '@/lib/api';
+import { API_BASE } from '@/lib/auth';
 import { kg, rupiah } from '@/lib/format';
+import { WhatsAppShareButton } from '@/components/WhatsAppShareButton';
+
+export const revalidate = 60;
 
 interface Stats {
   period: string;
@@ -14,15 +17,34 @@ interface Stats {
   deposits: { count: number; totalWeightKg: string; estimatedValue: number };
 }
 
+async function fetchPublicStats(): Promise<Stats | null> {
+  try {
+    const res = await fetch(`${API_BASE}/public/stats`, {
+      next: { revalidate: 60 },
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { data: Stats };
+    return body.data;
+  } catch {
+    return null;
+  }
+}
+
 export default async function PublikPage() {
-  const stats = await apiGet<{ data: Stats }>('/public/stats');
-  const data = stats?.data;
+  const data = await fetchPublicStats();
+
+  const shareText = data
+    ? `Rekam Pilah RW 07 (${data.period}): Total sampah terkelola ${kg(data.totalKg)} (Organik ${kg(data.organicKg)}, Anorganik ${kg(data.inorganicKg)}), Residu TPA ${kg(data.residueKg)}, ${data.householdsSorting} dari ${data.households} rumah aktif memilah, dan ${kg(data.deposits.totalWeightKg)} setoran tercatat.`
+    : 'Rekam Pilah RW 07 — Pantau pengelolaan sampah warga RW 07.';
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-10">
-      <header className="mb-6">
-        <h1 className="text-3xl font-bold text-brand-700">Rekam Pilah RW 07</h1>
-        <p className="text-slate-600">Ringkasan pengelolaan sampah warga, {data?.period ?? '-'}</p>
+      <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-bold text-brand-700">Rekam Pilah RW 07</h1>
+          <p className="text-slate-600">Ringkasan pengelolaan sampah warga, {data?.period ?? '-'}</p>
+        </div>
+        {data && <WhatsAppShareButton text={shareText} />}
       </header>
 
       {!data ? (

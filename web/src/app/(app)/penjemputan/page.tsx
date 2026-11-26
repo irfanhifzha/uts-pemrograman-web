@@ -1,6 +1,7 @@
 import Link from 'next/link';
-import { apiGetList, getSession } from '@/lib/api';
-import { STATUS_LABEL, STATUS_STYLE, tanggal } from '@/lib/format';
+import { apiGetList, getSession } from '@/lib/auth';
+import { tanggal } from '@/lib/format';
+import { Badge, Card, EmptyState, Pagination } from '@/components/ui';
 import { PickupActions } from '@/components/PickupActions';
 
 interface Pickup {
@@ -14,7 +15,7 @@ interface Pickup {
   scheduledAt: string | null;
   rejectionReason: string | null;
   nasabah: { id: string; name: string } | null;
-  deposit: { code: string } | null;
+  deposit: { id: string; code: string } | null;
 }
 
 interface WasteType {
@@ -25,15 +26,21 @@ interface WasteType {
 export default async function PenjemputanPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; page?: string }>;
 }) {
   const me = await getSession();
   if (!me) return null;
 
   const params = await searchParams;
-  const query = params.status ? `?status=${params.status}&limit=50` : '?limit=50';
-  const pickups = await apiGetList<Pickup>(`/pickups${query}`);
-  const types = await apiGetList<WasteType>('/waste-types?isActive=true&limit=100');
+  const page = Number(params.page ?? 1);
+  const query = new URLSearchParams({ page: String(page), limit: '20' });
+  if (params.status) query.set('status', params.status);
+
+  const [pickups, types] = await Promise.all([
+    apiGetList<Pickup>(`/pickups?${query.toString()}`),
+    apiGetList<WasteType>('/waste-types?isActive=true&limit=100'),
+  ]);
+  const meta = pickups?.meta as { page: number; totalPages: number } | undefined;
 
   const tabs = [
     { key: '', label: 'Semua' },
@@ -73,7 +80,9 @@ export default async function PenjemputanPage({
             <li key={row.id} className="card space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="font-mono text-sm text-slate-500">{row.code}</p>
+                  <Link href={`/penjemputan/${row.id}`} className="font-mono text-sm text-brand-700 underline">
+                    {row.code}
+                  </Link>
                   <p className="text-lg font-bold">{row.nasabah?.name ?? '-'}</p>
                   <p className="text-slate-600">
                     {tanggal(row.requestedDate)} · {row.timeWindow} · {row.address}
@@ -84,13 +93,14 @@ export default async function PenjemputanPage({
                   )}
                   {row.deposit && (
                     <p className="text-sm text-green-700">
-                      Menghasilkan setoran {row.deposit.code}
+                      Menghasilkan setoran{' '}
+                      <Link href={`/setoran/${row.deposit.id}`} className="font-semibold underline">
+                        {row.deposit.code}
+                      </Link>
                     </p>
                   )}
                 </div>
-                <span className={`badge ${STATUS_STYLE[row.status] ?? ''}`}>
-                  {STATUS_LABEL[row.status] ?? row.status}
-                </span>
+                <Badge status={row.status} />
               </div>
 
               <PickupActions pickup={row} role={me.role} types={types?.data ?? []} />
@@ -98,7 +108,21 @@ export default async function PenjemputanPage({
           ))}
         </ul>
       ) : (
-        <p className="card text-slate-500">Belum ada penjemputan.</p>
+        <Card>
+          <EmptyState title="Belum ada penjemputan." />
+        </Card>
+      )}
+
+      {meta && (
+        <Pagination
+          page={meta.page}
+          totalPages={meta.totalPages}
+          buildHref={(target) => {
+            const p = new URLSearchParams({ page: String(target) });
+            if (params.status) p.set('status', params.status);
+            return `/penjemputan?${p.toString()}`;
+          }}
+        />
       )}
     </div>
   );

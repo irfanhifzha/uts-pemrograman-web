@@ -1,5 +1,7 @@
-import { apiGetList } from '@/lib/api';
+import Link from 'next/link';
+import { apiGetList, requireRole } from '@/lib/auth';
 import { kg } from '@/lib/format';
+import { Card, EmptyState, Pagination, Table } from '@/components/ui';
 import { HouseholdForm } from '@/components/HouseholdForm';
 
 interface Household {
@@ -15,33 +17,66 @@ interface Household {
 export default async function RumahPage({
   searchParams,
 }: {
-  searchParams: Promise<{ rt?: string }>;
+  searchParams: Promise<{ rt?: string; q?: string; page?: string }>;
 }) {
+  await requireRole(['ADMIN', 'PETUGAS']);
+
   const params = await searchParams;
-  const query = new URLSearchParams({ limit: '100' });
+  const page = Number(params.page ?? 1);
+  const query = new URLSearchParams({ page: String(page), limit: '20' });
   if (params.rt) query.set('rt', params.rt);
+  if (params.q) query.set('q', params.q);
 
   const households = await apiGetList<Household>(`/households?${query.toString()}`);
+  const meta = households?.meta as { page: number; totalPages: number } | undefined;
+
+  function buildHref(overrides: { rt?: string; q?: string; page?: string }) {
+    const p = new URLSearchParams();
+    const merged = { rt: params.rt, q: params.q, ...overrides };
+    for (const [k, v] of Object.entries(merged)) {
+      if (v) p.set(k, v);
+    }
+    const qs = p.toString();
+    return qs ? `/rumah?${qs}` : '/rumah';
+  }
 
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-bold">Data Rumah</h1>
 
+      <form className="card grid gap-2 sm:grid-cols-[1fr_auto_auto]" method="get">
+        {params.rt && <input type="hidden" name="rt" value={params.rt} />}
+        <input
+          name="q"
+          className="input"
+          defaultValue={params.q ?? ''}
+          placeholder="Cari nama kepala keluarga atau alamat..."
+        />
+        <button type="submit" className="btn-primary">
+          Cari
+        </button>
+        {(params.q || params.rt) && (
+          <Link href="/rumah" className="btn-secondary">
+            Reset
+          </Link>
+        )}
+      </form>
+
       <div className="flex flex-wrap gap-2">
         {['', '03', '04', '05'].map((rt) => (
-          <a
+          <Link
             key={rt || 'all'}
-            href={rt ? `/rumah?rt=${rt}` : '/rumah'}
-            className="btn-secondary text-base"
+            href={buildHref({ rt: rt || undefined, page: undefined })}
+            className={`btn-secondary text-base ${params.rt === rt || (!params.rt && !rt) ? 'border-brand-600 text-brand-700' : ''}`}
           >
             {rt ? `RT ${rt}` : 'Semua RT'}
-          </a>
+          </Link>
         ))}
       </div>
 
-      <section className="card overflow-x-auto">
+      <Card>
         {households?.data.length ? (
-          <table className="table">
+          <Table>
             <thead>
               <tr>
                 <th>Kepala Keluarga</th>
@@ -55,7 +90,9 @@ export default async function RumahPage({
               {households.data.map((row) => (
                 <tr key={row.id}>
                   <td>
-                    <p className="font-semibold">{row.headName}</p>
+                    <Link href={`/rumah/${row.id}`} className="font-semibold text-brand-700 underline">
+                      {row.headName}
+                    </Link>
                     <p className="text-sm text-slate-500">{row.address}</p>
                   </td>
                   <td>
@@ -71,7 +108,7 @@ export default async function RumahPage({
                         </span>
                       </>
                     ) : (
-                      <span className="badge bg-amber-100 text-amber-800">Belum didata</span>
+                      <span className="badge bg-amber-100 text-amber-800">Belum didata periode ini</span>
                     )}
                   </td>
                   <td>
@@ -82,11 +119,19 @@ export default async function RumahPage({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         ) : (
-          <p className="text-slate-500">Belum ada data rumah.</p>
+          <EmptyState title="Belum ada data rumah." />
         )}
-      </section>
+
+        {meta && (
+          <Pagination
+            page={meta.page}
+            totalPages={meta.totalPages}
+            buildHref={(target) => buildHref({ page: String(target) })}
+          />
+        )}
+      </Card>
 
       <HouseholdForm />
     </div>

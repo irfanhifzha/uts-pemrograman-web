@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { MAX_ACTIVE_PICKUPS } from '@rekampilah/shared';
+import { api, ApiClientError } from '@/lib/api';
+import { Button } from '@/components/ui';
 
 const today = new Date().toISOString().slice(0, 10);
 
@@ -14,12 +17,13 @@ export default function PenjemputanBaruPage() {
     note: '',
     estimatedWeightKg: '',
   });
+  const [activeCount, setActiveCount] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    fetch('/api/v1/auth/me', { credentials: 'include' })
-      .then((res) => res.json())
+    api
+      .get<{ data: { address?: string; rt?: string; rw?: string } }>('/auth/me')
       .then((body) => {
         if (body?.data?.address) {
           setForm((prev) => ({
@@ -27,6 +31,16 @@ export default function PenjemputanBaruPage() {
             address: `${body.data.address}${body.data.rt ? `, RT ${body.data.rt}` : ''}${body.data.rw ? ` RW ${body.data.rw}` : ''}`,
           }));
         }
+      })
+      .catch(() => undefined);
+
+    api
+      .get<{ data: { status: string }[] }>('/pickups?limit=50')
+      .then((body) => {
+        const count = (body.data ?? []).filter(
+          (row) => row.status === 'PENDING' || row.status === 'APPROVED',
+        ).length;
+        setActiveCount(count);
       })
       .catch(() => undefined);
   }, []);
@@ -46,27 +60,40 @@ export default function PenjemputanBaruPage() {
         payload.estimatedWeightKg = Number(form.estimatedWeightKg.replace(',', '.'));
       }
 
-      const res = await fetch('/api/v1/pickups', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const body = await res.json().catch(() => null);
-      if (!res.ok) {
-        setError(body?.error?.message ?? 'Gagal mengajukan penjemputan');
-        return;
-      }
+      await api.post('/pickups', payload);
       router.push('/penjemputan');
       router.refresh();
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setError(err.message);
+      } else {
+        setError('Gagal mengajukan penjemputan');
+      }
     } finally {
       setLoading(false);
     }
   }
 
+  const limitReached = activeCount !== null && activeCount >= MAX_ACTIVE_PICKUPS;
+
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-bold">Ajukan Penjemputan</h1>
+
+      {activeCount !== null && (
+        <div
+          className={`rounded-xl p-4 ${limitReached ? 'bg-amber-50 text-amber-900' : 'bg-slate-100 text-slate-700'}`}
+        >
+          <p className="font-semibold">
+            Pengajuan aktif Anda: {activeCount} dari maksimal {MAX_ACTIVE_PICKUPS} penjemputan.
+          </p>
+          {limitReached && (
+            <p className="mt-1 text-sm">
+              Batas maksimal 3 pengajuan aktif tercapai. Selesaikan atau batalkan pengajuan sebelumnya terlebih dahulu.
+            </p>
+          )}
+        </div>
+      )}
 
       {error && <p className="rounded-xl bg-red-50 p-4 text-red-700">{error}</p>}
 
@@ -127,9 +154,9 @@ export default function PenjemputanBaruPage() {
           />
         </div>
 
-        <button type="submit" className="btn-primary w-full" disabled={loading}>
+        <Button type="submit" className="w-full" disabled={loading}>
           {loading ? 'Mengirim...' : 'Ajukan Penjemputan'}
-        </button>
+        </Button>
 
         <p className="text-sm text-slate-500">
           Saldo tidak berubah sampai petugas menimbang dan menyelesaikan penjemputan.

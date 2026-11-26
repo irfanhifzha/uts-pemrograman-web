@@ -23,6 +23,7 @@ function mapDeposit(deposit: DepositWithRelations, balanceAfterGram?: bigint) {
     nasabah: deposit.nasabah,
     officer: deposit.officer,
     depositedAt: deposit.depositedAt,
+    createdAt: deposit.createdAt,
     totalWeightGram: toNumber(deposit.totalWeightGram),
     totalWeightKg: gramToKg(deposit.totalWeightGram),
     estimatedValue: toNumber(deposit.estimatedValue),
@@ -338,19 +339,34 @@ export async function meBalance(userId: string) {
   };
 }
 
-export async function meLedger(userId: string, params: { page: number; limit: number }) {
+export async function meLedger(
+  userId: string,
+  params: { from?: string; to?: string; page: number; limit: number },
+) {
   const { page, limit, skip, take } = getPagination(params);
   const account = await prisma.memberAccount.findUnique({ where: { userId } });
   if (!account) throw ApiError.notFound('Akun saldo tidak ditemukan');
 
+  const where: Prisma.BalanceLedgerWhereInput = {
+    accountId: account.id,
+    ...(params.from || params.to
+      ? {
+          createdAt: {
+            ...(params.from ? { gte: new Date(`${params.from}T00:00:00.000Z`) } : {}),
+            ...(params.to ? { lte: new Date(`${params.to}T23:59:59.999Z`) } : {}),
+          },
+        }
+      : {}),
+  };
+
   const [rows, total] = await Promise.all([
     prisma.balanceLedger.findMany({
-      where: { accountId: account.id },
+      where,
       orderBy: { createdAt: 'desc' },
       skip,
       take,
     }),
-    prisma.balanceLedger.count({ where: { accountId: account.id } }),
+    prisma.balanceLedger.count({ where }),
   ]);
 
   return {

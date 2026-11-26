@@ -1,33 +1,35 @@
 'use client';
 
 import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { loginSchema, type LoginInput } from '@rekampilah/shared';
+import { api, ApiClientError } from '@/lib/api';
+import { Button, Input } from '@/components/ui';
 
 export default function LoginPage() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [serverError, setServerError] = useState('');
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<LoginInput>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { email: '', password: '' },
+  });
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    setError('');
-    setLoading(true);
+  async function onSubmit(values: LoginInput) {
+    setServerError('');
     try {
-      const res = await fetch('/api/v1/auth/login', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      });
-      if (!res.ok) {
-        const body = await res.json().catch(() => null);
-        setError(body?.error?.message ?? 'Gagal masuk');
-        return;
-      }
+      await api.post<{ data: { user: { role: string } } }>('/auth/login', values);
       const params = new URLSearchParams(window.location.search);
       window.location.href = params.get('next') ?? '/dashboard';
-    } finally {
-      setLoading(false);
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setServerError(err.message);
+      } else {
+        setServerError('Gagal masuk, coba lagi');
+      }
     }
   }
 
@@ -39,44 +41,30 @@ export default function LoginPage() {
           <p className="mt-1 text-slate-600">Bank sampah digital RW 07</p>
         </div>
 
-        <form onSubmit={submit} className="card space-y-4">
+        <form onSubmit={handleSubmit(onSubmit)} className="card space-y-4" noValidate>
           <h2 className="text-xl font-bold">Masuk</h2>
 
-          {error && <p className="rounded-lg bg-red-50 p-3 text-red-700">{error}</p>}
+          {serverError && <p className="rounded-lg bg-red-50 p-3 text-red-700">{serverError}</p>}
 
-          <div>
-            <label className="label" htmlFor="email">
-              Email
-            </label>
-            <input
-              id="email"
-              type="email"
-              className="input"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              autoComplete="email"
-              required
-            />
-          </div>
+          <Input
+            label="Email"
+            type="email"
+            autoComplete="email"
+            error={errors.email?.message}
+            {...register('email')}
+          />
 
-          <div>
-            <label className="label" htmlFor="password">
-              Kata sandi
-            </label>
-            <input
-              id="password"
-              type="password"
-              className="input"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              autoComplete="current-password"
-              required
-            />
-          </div>
+          <Input
+            label="Kata sandi"
+            type="password"
+            autoComplete="current-password"
+            error={errors.password?.message}
+            {...register('password')}
+          />
 
-          <button type="submit" className="btn-primary w-full" disabled={loading}>
-            {loading ? 'Memproses...' : 'Masuk'}
-          </button>
+          <Button type="submit" className="w-full" disabled={isSubmitting}>
+            {isSubmitting ? 'Memproses...' : 'Masuk'}
+          </Button>
 
           <p className="text-center text-slate-600">
             Belum punya akun?{' '}

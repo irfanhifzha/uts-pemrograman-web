@@ -1,5 +1,6 @@
-import { apiGet, apiGetList, getSession } from '@/lib/api';
+import { apiGet, apiGetList, getSession } from '@/lib/auth';
 import { kg, rupiah, tanggal } from '@/lib/format';
+import { Card, EmptyState, Pagination, Table } from '@/components/ui';
 
 interface Balance {
   balanceGram: number;
@@ -19,16 +20,29 @@ interface LedgerRow {
   createdAt: string;
 }
 
-export default async function SaldoPage() {
+export default async function SaldoPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string; from?: string; to?: string }>;
+}) {
   const me = await getSession();
   if (!me) return null;
 
-  const balance = await apiGet<{ data: Balance }>('/me/balance');
-  const ledger = await apiGetList<LedgerRow>('/me/ledger?limit=30');
+  const params = await searchParams;
+  const page = Number(params.page ?? 1);
+  const query = new URLSearchParams({ page: String(page), limit: '20' });
+  if (params.from) query.set('from', params.from);
+  if (params.to) query.set('to', params.to);
+
+  const [balance, ledger] = await Promise.all([
+    apiGet<{ data: Balance }>('/me/balance'),
+    apiGetList<LedgerRow>(`/me/ledger?${query.toString()}`),
+  ]);
+  const meta = ledger?.meta as { page: number; totalPages: number } | undefined;
 
   return (
     <div className="space-y-5">
-      <section className="card">
+      <Card>
         <p className="text-slate-600">Saldo sampah</p>
         <p className="text-5xl font-bold text-brand-700">{kg(balance?.data.balanceKg ?? 0)}</p>
         <p className="mt-1 text-slate-500">
@@ -38,12 +52,33 @@ export default async function SaldoPage() {
           {balance?.data.depositCount ?? 0} setoran tercatat · total{' '}
           {kg(balance?.data.totalDepositedKg ?? 0)}
         </p>
-      </section>
+      </Card>
 
-      <section className="card">
+      <form className="card grid gap-2 sm:grid-cols-[1fr_1fr_auto]" method="get">
+        <div>
+          <label className="label">Dari</label>
+          <input type="date" name="from" defaultValue={params.from ?? ''} className="input" />
+        </div>
+        <div>
+          <label className="label">Sampai</label>
+          <input type="date" name="to" defaultValue={params.to ?? ''} className="input" />
+        </div>
+        <div className="flex items-end gap-2">
+          <button type="submit" className="btn-primary">
+            Filter
+          </button>
+          {(params.from || params.to) && (
+            <a href="/saldo" className="btn-secondary">
+              Reset
+            </a>
+          )}
+        </div>
+      </form>
+
+      <Card>
         <h2 className="mb-3 text-xl font-bold">Mutasi saldo</h2>
         {ledger?.data.length ? (
-          <table className="table">
+          <Table>
             <thead>
               <tr>
                 <th>Tanggal</th>
@@ -74,11 +109,24 @@ export default async function SaldoPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         ) : (
-          <p className="text-slate-500">Belum ada mutasi.</p>
+          <EmptyState title="Belum ada mutasi saldo." />
         )}
-      </section>
+
+        {meta && (
+          <Pagination
+            page={meta.page}
+            totalPages={meta.totalPages}
+            buildHref={(target) => {
+              const p = new URLSearchParams({ page: String(target) });
+              if (params.from) p.set('from', params.from);
+              if (params.to) p.set('to', params.to);
+              return `/saldo?${p.toString()}`;
+            }}
+          />
+        )}
+      </Card>
     </div>
   );
 }

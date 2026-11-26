@@ -2,38 +2,61 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { api, ApiClientError } from '@/lib/api';
+import { Button, Input } from '@/components/ui';
 
-export function HouseholdForm() {
+export interface HouseholdInitial {
+  id: string;
+  headName: string;
+  memberCount: number;
+  address: string;
+  rt: string;
+  rw: string;
+  kelurahan: string;
+  note?: string | null;
+}
+
+export function HouseholdForm({ initial }: { initial?: HouseholdInitial }) {
   const router = useRouter();
   const [form, setForm] = useState({
-    headName: '',
-    memberCount: '1',
-    address: '',
-    rt: '',
-    rw: '07',
-    kelurahan: 'Cipamokalan',
+    headName: initial?.headName ?? '',
+    memberCount: String(initial?.memberCount ?? 1),
+    address: initial?.address ?? '',
+    rt: initial?.rt ?? '',
+    rw: initial?.rw ?? '07',
+    kelurahan: initial?.kelurahan ?? 'Cipamokalan',
+    note: initial?.note ?? '',
   });
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setError('');
+    setSuccess('');
     setLoading(true);
     try {
-      const res = await fetch('/api/v1/households', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, memberCount: Number(form.memberCount) }),
-      });
-      if (!res.ok) {
-        const body = await res.json().catch(() => null);
-        setError(body?.error?.message ?? 'Gagal menyimpan rumah');
-        return;
+      const payload = { ...form, memberCount: Number(form.memberCount) };
+      if (initial) {
+        await api.patch(`/households/${initial.id}`, payload);
+        setSuccess('Data rumah berhasil diperbarui.');
+      } else {
+        await api.post('/households', payload);
+        setForm({
+          headName: '',
+          memberCount: '1',
+          address: '',
+          rt: '',
+          rw: '07',
+          kelurahan: 'Cipamokalan',
+          note: '',
+        });
+        setSuccess('Data rumah berhasil ditambahkan.');
       }
-      setForm({ headName: '', memberCount: '1', address: '', rt: '', rw: '07', kelurahan: 'Cipamokalan' });
       router.refresh();
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Gagal menyimpan data rumah');
     } finally {
       setLoading(false);
     }
@@ -41,35 +64,61 @@ export function HouseholdForm() {
 
   return (
     <form onSubmit={submit} className="card space-y-3">
-      <h2 className="text-xl font-bold">Tambah rumah</h2>
-      {error && <p className="text-sm text-red-700">{error}</p>}
+      <h2 className="text-xl font-bold">{initial ? 'Ubah data rumah' : 'Tambah rumah'}</h2>
+      {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      {success && <p className="rounded-lg bg-green-50 p-3 text-sm text-green-800">{success}</p>}
 
-      <div className="grid gap-2 sm:grid-cols-2">
-        <div>
-          <label className="label">Nama kepala keluarga</label>
-          <input className="input" value={form.headName} onChange={(e) => setForm({ ...form, headName: e.target.value })} required />
-        </div>
-        <div>
-          <label className="label">Jumlah anggota</label>
-          <input className="input" inputMode="numeric" value={form.memberCount} onChange={(e) => setForm({ ...form, memberCount: e.target.value })} required />
-        </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Input
+          label="Nama kepala keluarga"
+          value={form.headName}
+          onChange={(e) => setForm({ ...form, headName: e.target.value })}
+          required
+        />
+        <Input
+          label="Jumlah anggota"
+          inputMode="numeric"
+          value={form.memberCount}
+          onChange={(e) => setForm({ ...form, memberCount: e.target.value })}
+          required
+        />
         <div className="sm:col-span-2">
-          <label className="label">Alamat</label>
-          <input className="input" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} required />
+          <Input
+            label="Alamat"
+            value={form.address}
+            onChange={(e) => setForm({ ...form, address: e.target.value })}
+            required
+          />
         </div>
-        <div>
-          <label className="label">RT</label>
-          <input className="input" value={form.rt} onChange={(e) => setForm({ ...form, rt: e.target.value })} placeholder="03" required />
-        </div>
-        <div>
-          <label className="label">RW</label>
-          <input className="input" value={form.rw} onChange={(e) => setForm({ ...form, rw: e.target.value })} required />
-        </div>
+        <Input
+          label="RT"
+          placeholder="03"
+          value={form.rt}
+          onChange={(e) => setForm({ ...form, rt: e.target.value })}
+          required
+        />
+        <Input
+          label="RW"
+          value={form.rw}
+          onChange={(e) => setForm({ ...form, rw: e.target.value })}
+          required
+        />
+        <Input
+          label="Kelurahan"
+          value={form.kelurahan}
+          onChange={(e) => setForm({ ...form, kelurahan: e.target.value })}
+          required
+        />
+        <Input
+          label="Catatan (opsional)"
+          value={form.note}
+          onChange={(e) => setForm({ ...form, note: e.target.value })}
+        />
       </div>
 
-      <button type="submit" className="btn-primary" disabled={loading}>
-        {loading ? 'Menyimpan...' : 'Simpan Rumah'}
-      </button>
+      <Button type="submit" disabled={loading}>
+        {loading ? 'Menyimpan...' : initial ? 'Simpan Perubahan' : 'Simpan Rumah'}
+      </Button>
     </form>
   );
 }

@@ -32,6 +32,10 @@ export async function meLedger(req: Request, res: Response) {
 }
 
 export async function meDeposits(req: Request, res: Response) {
-  const result = await depositService.list(req.query as never, req.user!);
+  const { nasabahId: _ignored, ...query } = req.query as Record<string, unknown>;
+  const result = await depositService.list(query as never, {
+    id: req.user!.id,
+    role: 'NASABAH',
+  });
   res.json(result);
 }

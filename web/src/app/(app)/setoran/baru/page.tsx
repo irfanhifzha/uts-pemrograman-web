@@ -1,6 +1,9 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
+import { api, ApiClientError } from '@/lib/api';
+import { Button, WeightInput } from '@/components/ui';
 
 interface Nasabah {
   id: string;
@@ -27,13 +30,14 @@ export default function SetoranBaruPage() {
   const [nasabah, setNasabah] = useState<Nasabah | null>(null);
   const [types, setTypes] = useState<WasteType[]>([]);
   const [items, setItems] = useState<Item[]>([{ wasteTypeId: '', weightKg: '' }]);
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [success, setSuccess] = useState<{ id: string; text: string } | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    fetch('/api/v1/waste-types?isActive=true&limit=100', { credentials: 'include' })
-      .then((res) => res.json())
+    api
+      .get<{ data: WasteType[] }>('/waste-types?isActive=true&limit=100')
       .then((body) => setTypes(body.data ?? []))
       .catch(() => setError('Gagal memuat jenis sampah'));
   }, []);
@@ -44,10 +48,10 @@ export default function SetoranBaruPage() {
       return;
     }
     const timer = setTimeout(() => {
-      fetch(`/api/v1/users?role=NASABAH&status=ACTIVE&q=${encodeURIComponent(query)}&limit=8`, {
-        credentials: 'include',
-      })
-        .then((res) => res.json())
+      api
+        .get<{ data: Nasabah[] }>(
+          `/users?role=NASABAH&status=ACTIVE&q=${encodeURIComponent(query)}&limit=8`,
+        )
         .then((body) => setNasabahList(body.data ?? []))
         .catch(() => setNasabahList([]));
     }, 300);
@@ -70,51 +74,68 @@ export default function SetoranBaruPage() {
 
   function updateItem(index: number, patch: Partial<Item>) {
     setItems((prev) => prev.map((item, i) => (i === index ? { ...item, ...patch } : item)));
+    setConfirming(false);
   }
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
+  function validateBeforeConfirm() {
     setError('');
-    setSuccess('');
+    setSuccess(null);
 
     if (!nasabah) {
       setError('Pilih nasabah terlebih dahulu');
-      return;
+      return null;
     }
 
     const payload = items
-      .filter((item) => item.wasteTypeId && item.weightKg)
+      .filter((item) => item.wasteTypeId || item.weightKg)
       .map((item) => ({
         wasteTypeId: item.wasteTypeId,
         weightKg: Number(item.weightKg.replace(',', '.')),
       }));
 
-    if (payload.length === 0) {
-      setError('Isi minimal satu jenis sampah dengan beratnya');
-      return;
+    if (payload.length === 0 || payload.some((item) => !item.wasteTypeId || !Number.isFinite(item.weightKg) || item.weightKg < 0.1)) {
+      setError('Isi jenis sampah dan berat minimal 0,1 kg untuk setiap baris');
+      return null;
     }
+
+    if (new Set(payload.map((i) => i.wasteTypeId)).size !== payload.length) {
+      setError('Jenis sampah tidak boleh duplikat dalam satu setoran');
+      return null;
+    }
+
+    return payload;
+  }
+
+  async function saveDeposit() {
+    const payload = validateBeforeConfirm();
+    if (!payload || !nasabah) return;
 
     setLoading(true);
     try {
-      const res = await fetch('/api/v1/deposits', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nasabahId: nasabah.id, items: payload }),
+      const body = await api.post<{
+        data: { id: string; code: string; totalWeightKg: string; balanceAfterKg: string };
+      }>('/deposits', { nasabahId: nasabah.id, items: payload });
+
+      setSuccess({
+        id: body.data.id,
+        text: `Setoran ${body.data.code} tersimpan: ${body.data.totalWeightKg} kg. Saldo ${nasabah.name} sekarang ${body.data.balanceAfterKg} kg.`,
       });
-      const body = await res.json().catch(() => null);
-      if (!res.ok) {
-        setError(body?.error?.message ?? 'Gagal menyimpan setoran');
-        return;
-      }
-      setSuccess(
-        `Setoran ${body.data.code} tersimpan: ${body.data.totalWeightKg} kg. Saldo ${nasabah.name} sekarang ${body.data.balanceAfterKg} kg.`,
-      );
+      setConfirming(false);
       setItems([{ wasteTypeId: '', weightKg: '' }]);
       setNasabah(null);
       setQuery('');
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Gagal menyimpan setoran');
+      setConfirming(false);
     } finally {
       setLoading(false);
+    }
+  }
+
+  function handleReview(event: React.FormEvent) {
+    event.preventDefault();
+    if (validateBeforeConfirm()) {
+      setConfirming(true);
     }
   }
 
@@ -122,10 +143,17 @@ export default function SetoranBaruPage() {
     <div className="space-y-5">
       <h1 className="text-2xl font-bold">Catat Setoran</h1>
 
-      {success && <p className="rounded-xl bg-green-50 p-4 text-green-800">{success}</p>}
+      {success && (
+        <div className="rounded-xl bg-green-50 p-4 text-green-800">
+          <p>{success.text}</p>
+          <Link href={`/setoran/${success.id}`} className="mt-1 inline-block font-semibold underline">
+            Lihat rincian setoran
+          </Link>
+        </div>
+      )}
       {error && <p className="rounded-xl bg-red-50 p-4 text-red-700">{error}</p>}
 
-      <form onSubmit={submit} className="space-y-5">
+      <form onSubmit={handleReview} className="space-y-5">
         <section className="card">
           <h2 className="mb-3 text-xl font-bold">1. Pilih nasabah</h2>
 
@@ -135,9 +163,15 @@ export default function SetoranBaruPage() {
                 <p className="font-semibold">{nasabah.name}</p>
                 <p className="text-sm text-slate-600">{nasabah.memberCode} · RT {nasabah.rt ?? '-'}</p>
               </div>
-              <button type="button" className="btn-secondary" onClick={() => setNasabah(null)}>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setNasabah(null);
+                  setConfirming(false);
+                }}
+              >
                 Ganti
-              </button>
+              </Button>
             </div>
           ) : (
             <div>
@@ -171,75 +205,107 @@ export default function SetoranBaruPage() {
           )}
         </section>
 
-        <section className="card space-y-3">
+        <section className="card space-y-4">
           <h2 className="text-xl font-bold">2. Jenis dan berat</h2>
 
           {items.map((item, index) => {
             const type = types.find((row) => row.id === item.wasteTypeId);
+            const kgNum = Number(item.weightKg.replace(',', '.'));
+            const itemEst =
+              type && Number.isFinite(kgNum) && kgNum > 0
+                ? Math.round((Math.round(kgNum * 1000) * (type.activePrice?.pricePerKg ?? 0)) / 1000)
+                : 0;
+
             return (
-              <div key={index} className="grid gap-2 sm:grid-cols-[2fr_1fr_auto]">
-                <div>
-                  <label className="label">Jenis sampah</label>
-                  <select
-                    className="input"
-                    value={item.wasteTypeId}
-                    onChange={(event) => updateItem(index, { wasteTypeId: event.target.value })}
-                  >
-                    <option value="">Pilih jenis</option>
-                    {types.map((row) => (
-                      <option key={row.id} value={row.id}>
-                        {row.name} {row.activePrice ? `(Rp${row.activePrice.pricePerKg}/kg)` : '(harga belum ada)'}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="label">Berat (kg)</label>
-                  <input
-                    className="input"
-                    inputMode="decimal"
+              <div key={index} className="space-y-2 rounded-xl border border-slate-100 p-3">
+                <div className="grid gap-3 sm:grid-cols-[1.5fr_1.5fr_auto]">
+                  <div>
+                    <label className="label">Jenis sampah</label>
+                    <select
+                      className="input"
+                      value={item.wasteTypeId}
+                      onChange={(event) => updateItem(index, { wasteTypeId: event.target.value })}
+                    >
+                      <option value="">Pilih jenis</option>
+                      {types.map((row) => (
+                        <option key={row.id} value={row.id}>
+                          {row.name} {row.activePrice ? `(Rp${row.activePrice.pricePerKg}/kg)` : '(harga belum ada)'}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <WeightInput
+                    label="Berat (kg)"
                     value={item.weightKg}
-                    onChange={(event) => updateItem(index, { weightKg: event.target.value })}
+                    min={0.1}
+                    max={500}
                     placeholder="2,5"
+                    onChange={(val) => updateItem(index, { weightKg: val })}
                   />
+
+                  <div className="flex items-end">
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        setItems((prev) => prev.filter((_, i) => i !== index));
+                        setConfirming(false);
+                      }}
+                      disabled={items.length === 1}
+                    >
+                      Hapus
+                    </Button>
+                  </div>
                 </div>
-                <div className="flex items-end">
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    onClick={() => setItems((prev) => prev.filter((_, i) => i !== index))}
-                    disabled={items.length === 1}
-                  >
-                    Hapus
-                  </button>
-                </div>
-                {type && <p className="text-sm text-slate-500 sm:col-span-3">Harga acuan: Rp{type.activePrice?.pricePerKg ?? 0}/kg</p>}
+                {type && (
+                  <p className="text-sm text-slate-500">
+                    Harga acuan: Rp{(type.activePrice?.pricePerKg ?? 0).toLocaleString('id-ID')}/kg · Estimasi subtotal: Rp{itemEst.toLocaleString('id-ID')}
+                  </p>
+                )}
               </div>
             );
           })}
 
-          <button
-            type="button"
-            className="btn-secondary"
+          <Button
+            variant="secondary"
             onClick={() => setItems((prev) => [...prev, { wasteTypeId: '', weightKg: '' }])}
             disabled={items.length >= 20}
           >
             + Tambah jenis
-          </button>
+          </Button>
         </section>
 
-        <section className="card">
+        <section className="card space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-slate-600">Total berat</p>
               <p className="text-3xl font-bold text-brand-700">{(totals.weight / 1000).toFixed(2)} kg</p>
               <p className="text-slate-500">Estimasi nilai Rp{totals.value.toLocaleString('id-ID')}</p>
             </div>
-            <button type="submit" className="btn-primary" disabled={loading}>
-              {loading ? 'Menyimpan...' : 'Simpan Setoran'}
-            </button>
+            {!confirming && (
+              <Button type="submit" disabled={loading}>
+                Periksa & Simpan Setoran
+              </Button>
+            )}
           </div>
-          <p className="mt-3 text-sm text-slate-500">
+
+          {confirming && nasabah && (
+            <div className="space-y-3 rounded-xl border border-brand-200 bg-brand-50 p-4">
+              <p className="font-semibold text-brand-900">
+                Apakah Anda yakin mencatat setoran untuk {nasabah.name} ({nasabah.memberCode ?? '-'}) dengan total berat {(totals.weight / 1000).toFixed(2)} kg dan estimasi nilai Rp{totals.value.toLocaleString('id-ID')}? Saldo berat nasabah akan bertambah {(totals.weight / 1000).toFixed(2)} kg.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" onClick={saveDeposit} disabled={loading}>
+                  {loading ? 'Menyimpan...' : 'Ya, Simpan Setoran'}
+                </Button>
+                <Button variant="secondary" onClick={() => setConfirming(false)} disabled={loading}>
+                  Periksa Kembali
+                </Button>
+              </div>
+            </div>
+          )}
+
+          <p className="text-sm text-slate-500">
             Yang masuk saldo adalah berat (kg). Rupiah hanya estimasi.
           </p>
         </section>

@@ -12,7 +12,7 @@
     "setup": "node scripts/setup.mjs",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
-    "lint": "pnpm -r lint",
+    "lint": "eslint .",
     "test": "pnpm -r test",
     "env:init": "node scripts/setup-env.mjs",
     "db:start": "node scripts/dev-db.mjs start",
@@ -33,8 +33,11 @@
     ]
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "embedded-postgres": "19.0.0-beta.20",
+    "eslint": "^10.15.0",
     "prettier": "^3.4.2",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.74.0"
   }
 }

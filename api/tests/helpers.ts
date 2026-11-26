@@ -3,6 +3,7 @@ import request from 'supertest';
 import type { Role, User, WasteCategory } from '@prisma/client';
 import { app } from '../src/app';
 import { prisma } from '../src/config/prisma';
+import { clearPublicStatsCache } from '../src/services/public.service';
 
 export const API = '/api/v1';
 export const PASSWORD = 'Password123';
@@ -16,6 +17,7 @@ function uniqueEmail(prefix: string) {
 
 /** Kosongkan seluruh tabel agar tiap test mulai dari kondisi bersih. */
 export async function resetDatabase() {
+  clearPublicStatsCache();
   await prisma.$executeRawUnsafe(
     'TRUNCATE TABLE "refresh_tokens", "balance_ledger", "deposit_items", "deposits", "pickups", ' +
       '"sorting_records", "activities", "waste_prices", "member_accounts", "waste_types", ' +

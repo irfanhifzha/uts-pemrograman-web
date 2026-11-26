@@ -2,6 +2,9 @@ openapi: 3.1.0
 info:
   title: Rekam Pilah API
   version: 1.0.0
+  license:
+    name: MIT
+    identifier: MIT
   description: |
     Kontrak REST API Rekam Pilah (bank sampah digital berbasis berat).
     Base URL `/api/v1`. Sukses berupa `{ data }` atau `{ data, meta }`;
@@ -13,15 +16,69 @@ servers:
 tags:
   - name: Auth
     description: Registrasi, login, refresh, logout
+  - name: Me
+    description: Saldo, mutasi ledger, dan setoran nasabah login
+  - name: Users
+    description: Daftar dan aktivasi pengguna (admin/petugas)
+  - name: WasteTypes
+    description: Master jenis sampah dan riwayat harga acuan
   - name: Setoran
-    description: Pencatatan setoran dan saldo berat
+    description: Pencatatan setoran, rincian, dan pembatalan (void)
+  - name: Pickups
+    description: Pengajuan, penjadwalan, dan penyelesaian penjemputan
+  - name: Households
+    description: Data rumah tangga dan catatan pemilahan bulanan
+  - name: Activities
+    description: Log kegiatan berbukti
+  - name: Reports
+    description: Laporan ringkas, per jenis, per wilayah, dan statistik publik
+  - name: System
+    description: Pemeriksaan kesehatan layanan
 
 paths:
+  /health:
+    get:
+      tags: [System]
+      summary: Status kesehatan API dan database
+      operationId: getHealth
+      security: []
+      responses:
+        '200':
+          description: Layanan dan database aktif.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [status, db, time]
+                    properties:
+                      status: { type: string, example: ok }
+                      db: { type: string, example: up }
+                      time: { type: string, format: date-time }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503':
+          description: Database tidak dapat dijangkau.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      status: { type: string, example: degraded }
+                      db: { type: string, example: down }
+
   /auth/register:
     post:
       tags: [Auth]
       summary: Daftar akun nasabah
       operationId: registerNasabah
+      security: []
       description: |
         Membuat akun `NASABAH`, nomor anggota `BS-YYYY-NNNN`, dan akun saldo
         0 gram, lalu memasang cookie `access_token` dan `refresh_token`.
@@ -39,8 +96,7 @@ paths:
               description: >-
                 `access_token` (httpOnly, SameSite=Lax, Path=/, 15 menit) dan
                 `refresh_token` (httpOnly, SameSite=Lax, Path=/api/v1/auth, 7 hari).
-              schema:
-                type: string
+              schema: { type: string }
           content:
             application/json:
               schema:
@@ -64,22 +120,459 @@ paths:
                     rw: "07"
                     createdAt: "2026-11-25T02:00:00.000Z"
                   balanceGram: 0
-        '400':
-          $ref: '#/components/responses/ValidationError'
-        '409':
-          description: Email sudah terdaftar.
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Masuk dengan email dan kata sandi
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Berhasil masuk dan cookie sesi terpasang.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              example:
-                error:
-                  code: CONFLICT
-                  message: Email sudah terdaftar
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [user]
+                    properties:
+                      user: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Rotasi refresh token
+      operationId: refreshSession
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Token baru terbit.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [user]
+                    properties:
+                      user: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Keluar dan mencabut refresh token
+      operationId: logout
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Sesi dicabut dan cookie dibersihkan.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Profil pengguna login dan saldo gram
+      operationId: getAuthMe
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Profil pengguna aktif.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/MeProfile' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /me/balance:
+    get:
+      tags: [Me]
+      summary: Saldo berat dan estimasi nilai milik pengguna login
+      operationId: getMyBalance
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Ringkasan saldo pengguna.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/BalanceSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /me/ledger:
+    get:
+      tags: [Me]
+      summary: Mutasi berat (ledger) milik pengguna login
+      operationId: getMyLedger
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FromDateParam'
+        - $ref: '#/components/parameters/ToDateParam'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Daftar mutasi ledger terpaginasi.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/LedgerEntry' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /me/deposits:
+    get:
+      tags: [Me]
+      summary: Daftar setoran milik pengguna login
+      operationId: getMyDeposits
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [CONFIRMED, VOID] }
+        - name: wasteTypeId
+          in: query
+          schema: { type: string }
+        - name: q
+          in: query
+          schema: { type: string }
+        - $ref: '#/components/parameters/FromDateParam'
+        - $ref: '#/components/parameters/ToDateParam'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Daftar setoran milik sendiri.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/DepositResponse' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /users:
+    get:
+      tags: [Users]
+      summary: Daftar pengguna (petugas/admin)
+      operationId: listUsers
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: role
+          in: query
+          schema: { type: string, enum: [ADMIN, PETUGAS, NASABAH] }
+        - name: status
+          in: query
+          schema: { type: string, enum: [ACTIVE, INACTIVE] }
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Daftar pengguna terpaginasi.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/UserSummary' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /users/{id}/status:
+    patch:
+      tags: [Users]
+      summary: Ubah status aktif/nonaktif pengguna (admin)
+      operationId: updateUserStatus
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [ACTIVE, INACTIVE] }
+      responses:
+        '200':
+          description: Status pengguna diperbarui.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/BusinessRule' }
+
+  /waste-types:
+    get:
+      tags: [WasteTypes]
+      summary: Daftar jenis sampah dan harga aktif
+      operationId: listWasteTypes
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: category
+          in: query
+          schema: { $ref: '#/components/schemas/WasteCategory' }
+        - name: isActive
+          in: query
+          schema: { type: string, enum: ['true', 'false'] }
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Daftar jenis sampah.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/WasteType' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [WasteTypes]
+      summary: Tambah jenis sampah (admin)
+      operationId: createWasteType
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateWasteTypeRequest' }
+      responses:
+        '201':
+          description: Jenis sampah dibuat.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/WasteType' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /waste-types/{id}:
+    get:
+      tags: [WasteTypes]
+      summary: Detail jenis sampah beserta harga aktif dan riwayatnya
+      operationId: getWasteType
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Detail jenis sampah.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/WasteTypeDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [WasteTypes]
+      summary: Ubah atau nonaktifkan jenis sampah (admin)
+      operationId: updateWasteType
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateWasteTypeRequest' }
+      responses:
+        '200':
+          description: Jenis sampah diperbarui.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/WasteType' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /waste-types/{id}/prices:
+    get:
+      tags: [WasteTypes]
+      summary: Riwayat harga acuan per kg
+      operationId: listWastePrices
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Daftar harga urut tanggal terbaru.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/WastePrice' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [WasteTypes]
+      summary: Tambah periode harga acuan baru (admin)
+      operationId: createWastePrice
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateWastePriceRequest' }
+      responses:
+        '201':
+          description: Harga acuan baru tersimpan.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/WastePrice' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   /deposits:
+    get:
+      tags: [Setoran]
+      summary: Daftar setoran (ter-scope peran)
+      operationId: listDeposits
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: nasabahId
+          in: query
+          schema: { type: string }
+        - name: wasteTypeId
+          in: query
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { type: string, enum: [CONFIRMED, VOID] }
+        - name: q
+          in: query
+          schema: { type: string }
+        - $ref: '#/components/parameters/FromDateParam'
+        - $ref: '#/components/parameters/ToDateParam'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Daftar setoran terpaginasi.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/DepositResponse' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
     post:
       tags: [Setoran]
       summary: Catat setoran sampah
@@ -148,16 +641,742 @@ paths:
                       estimatedSubtotal: 3000
                   balanceAfterGram: 3700
                   balanceAfterKg: "3.70"
-        '400':
-          $ref: '#/components/responses/ValidationError'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/BusinessRule'
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/BusinessRule' }
+
+  /deposits/{id}:
+    get:
+      tags: [Setoran]
+      summary: Detail setoran beserta rincian item
+      operationId: getDeposit
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Detail setoran.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/DepositResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /deposits/{id}/void:
+    post:
+      tags: [Setoran]
+      summary: Batalkan setoran (void) dan debit saldo berat
+      operationId: voidDeposit
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 5, maxLength: 300 }
+      responses:
+        '200':
+          description: Setoran dibatalkan dan saldo dikurangi.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/DepositResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/BusinessRule' }
+
+  /pickups:
+    get:
+      tags: [Pickups]
+      summary: Daftar pengajuan penjemputan
+      operationId: listPickups
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [PENDING, APPROVED, COMPLETED, REJECTED, CANCELED] }
+        - $ref: '#/components/parameters/FromDateParam'
+        - $ref: '#/components/parameters/ToDateParam'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Daftar penjemputan terpaginasi.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Pickup' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Pickups]
+      summary: Ajukan penjemputan sampah (nasabah)
+      operationId: createPickup
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreatePickupRequest' }
+      responses:
+        '201':
+          description: Pengajuan penjemputan tersimpan.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Pickup' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /pickups/{id}:
+    get:
+      tags: [Pickups]
+      summary: Detail penjemputan
+      operationId: getPickup
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Detail pengajuan penjemputan.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Pickup' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /pickups/{id}/approve:
+    post:
+      tags: [Pickups]
+      summary: Setujui dan jadwalkan penjemputan (petugas/admin)
+      operationId: approvePickup
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scheduledAt]
+              properties:
+                officerId: { type: string }
+                scheduledAt: { type: string, format: date-time }
+                note: { type: string, maxLength: 300 }
+      responses:
+        '200':
+          description: Penjemputan disetujui.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Pickup' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /pickups/{id}/reject:
+    post:
+      tags: [Pickups]
+      summary: Tolak pengajuan penjemputan dengan alasan
+      operationId: rejectPickup
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 5, maxLength: 300 }
+      responses:
+        '200':
+          description: Penjemputan ditolak.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Pickup' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /pickups/{id}/cancel:
+    post:
+      tags: [Pickups]
+      summary: Batalkan penjemputan milik sendiri
+      operationId: cancelPickup
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Penjemputan dibatalkan.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Pickup' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /pickups/{id}/complete:
+    post:
+      tags: [Pickups]
+      summary: Selesaikan penjemputan dan buat setoran otomatis
+      operationId: completePickup
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  items: { $ref: '#/components/schemas/DepositItemRequest' }
+                note: { type: string, maxLength: 300 }
+            example:
+              items:
+                - wasteTypeId: clxpet
+                  weightKg: 4.2
+                - wasteTypeId: clxkertas
+                  weightKg: 1.05
+              note: "Ditimbang di rumah, 5,25 kg"
+      responses:
+        '200':
+          description: Penjemputan selesai, setoran dan kredit ledger tercatat.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [pickup, deposit]
+                    properties:
+                      pickup: { $ref: '#/components/schemas/Pickup' }
+                      deposit: { $ref: '#/components/schemas/DepositResponse' }
+              example:
+                data:
+                  pickup:
+                    id: clxpick1
+                    code: PU-20261125-0001
+                    requestedDate: "2026-11-25"
+                    timeWindow: PAGI
+                    address: Jl. Melati No. 12, RT 03 RW 07
+                    status: COMPLETED
+                  deposit:
+                    id: clxdep9
+                    code: DEP-20261125-0012
+                    totalWeightGram: 5250
+                    totalWeightKg: "5.25"
+                    estimatedValue: 23100
+                    status: CONFIRMED
+                    items:
+                      - wasteTypeId: clxpet
+                        name: Botol PET
+                        code: PET
+                        weightGram: 4200
+                        weightKg: "4.20"
+                        unitPricePerKg: 4500
+                        estimatedSubtotal: 18900
+                      - wasteTypeId: clxkertas
+                        name: Kertas HVS
+                        code: HVS
+                        weightGram: 1050
+                        weightKg: "1.05"
+                        unitPricePerKg: 4000
+                        estimatedSubtotal: 4200
+                    balanceAfterGram: 8950
+                    balanceAfterKg: "8.95"
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/BusinessRule' }
+
+  /households:
+    get:
+      tags: [Households]
+      summary: Daftar rumah tangga dengan status pemilahan bulan berjalan
+      operationId: listHouseholds
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: rt
+          in: query
+          schema: { type: string }
+        - name: rw
+          in: query
+          schema: { type: string }
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Daftar rumah tangga.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Household' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Households]
+      summary: Tambah data rumah tangga
+      operationId: createHousehold
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateHouseholdRequest' }
+      responses:
+        '201':
+          description: Rumah tersimpan.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Household' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /households/{id}:
+    get:
+      tags: [Households]
+      summary: Detail rumah dan 6 catatan pemilahan terakhir
+      operationId: getHousehold
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          description: Detail rumah beserta riwayat pemilahan.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/HouseholdDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Households]
+      summary: Ubah data rumah tangga
+      operationId: updateHousehold
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateHouseholdRequest' }
+      responses:
+        '200':
+          description: Data rumah diperbarui.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Household' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /sorting-records:
+    get:
+      tags: [Households]
+      summary: Daftar catatan pemilahan bulanan per rumah
+      operationId: listSortingRecords
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: period
+          in: query
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - name: rt
+          in: query
+          schema: { type: string }
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Daftar catatan pemilahan.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/SortingRecord' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [Households]
+      summary: Simpan atau perbarui (upsert) catatan pemilahan rumah per periode
+      operationId: upsertSortingRecord
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpsertSortingRequest' }
+      responses:
+        '200':
+          description: Catatan pemilahan tersimpan.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/SortingRecord' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /sorting-records/summary:
+    get:
+      tags: [Households]
+      summary: Rekap pemilahan per RT untuk satu periode
+      operationId: getSortingSummary
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: period
+          in: query
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+      responses:
+        '200':
+          description: Rekap per RT.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      period: { type: string }
+                      areas:
+                        type: array
+                        items: { $ref: '#/components/schemas/AreaSortingSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /activities:
+    get:
+      tags: [Activities]
+      summary: Daftar log kegiatan
+      operationId: listActivities
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: category
+          in: query
+          schema: { $ref: '#/components/schemas/ActivityCategory' }
+        - name: month
+          in: query
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - name: userId
+          in: query
+          schema: { type: string }
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Daftar kegiatan terpaginasi.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Activity' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Activities]
+      summary: Catat kegiatan baru (petugas/admin)
+      operationId: createActivity
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateActivityRequest' }
+      responses:
+        '201':
+          description: Kegiatan tersimpan.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Activity' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /activities/{id}:
+    patch:
+      tags: [Activities]
+      summary: Ubah log kegiatan (pemilik atau admin)
+      operationId: updateActivity
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateActivityRequest' }
+      responses:
+        '200':
+          description: Kegiatan diperbarui.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Activity' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Activities]
+      summary: Hapus kegiatan (admin)
+      operationId: deleteActivity
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '204':
+          description: Kegiatan terhapus.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /reports/summary:
+    get:
+      tags: [Reports]
+      summary: Ringkasan setoran dan pemilahan periode (admin)
+      operationId: getReportSummary
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FromDateParam'
+        - $ref: '#/components/parameters/ToDateParam'
+      responses:
+        '200':
+          description: Ringkasan laporan periode.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/ReportSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /reports/waste-types:
+    get:
+      tags: [Reports]
+      summary: Rekap berat setoran per jenis sampah (admin)
+      operationId: getReportByWasteTypes
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FromDateParam'
+        - $ref: '#/components/parameters/ToDateParam'
+      responses:
+        '200':
+          description: Agregasi berat per jenis sampah (mengecualikan VOID).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/ReportWasteTypeRow' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /reports/areas:
+    get:
+      tags: [Reports]
+      summary: Rekap residu dan pemilahan per RT (admin)
+      operationId: getReportByAreas
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: period
+          in: query
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+      responses:
+        '200':
+          description: Rekap pemilahan per RT.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      period: { type: string }
+                      areas:
+                        type: array
+                        items: { $ref: '#/components/schemas/AreaSortingSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /public/stats:
+    get:
+      tags: [Reports]
+      summary: Statistik agregat RW tanpa data pribadi warga
+      operationId: getPublicStats
+      security: []
+      responses:
+        '200':
+          description: Angka agregat bulan berjalan (di-cache 60 detik).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/PublicStats' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
 
 components:
   securitySchemes:
@@ -170,26 +1389,47 @@ components:
       scheme: bearer
       bearerFormat: JWT
 
+  parameters:
+    IdParam:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
+    PageParam:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    LimitParam:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    FromDateParam:
+      name: from
+      in: query
+      schema: { type: string, format: date }
+    ToDateParam:
+      name: to
+      in: query
+      schema: { type: string, format: date }
+
   responses:
     ValidationError:
       description: Body atau query tidak lolos validasi Zod.
       content:
         application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
           example:
             error:
               code: VALIDATION_ERROR
-              message: Data tidak valid
+              message: Data yang dikirim belum valid
               details:
-                - path: password
+                - field: password
                   message: Kata sandi minimal 8 karakter
     Unauthorized:
       description: Token tidak ada, tidak valid, atau kedaluwarsa.
       content:
         application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
           example:
             error:
               code: UNAUTHORIZED
@@ -198,8 +1438,7 @@ components:
       description: Peran tidak mencukupi atau kepemilikan ditolak.
       content:
         application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
           example:
             error:
               code: FORBIDDEN
@@ -208,28 +1447,25 @@ components:
       description: Resource tidak ditemukan (termasuk data milik pengguna lain).
       content:
         application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
           example:
             error:
               code: NOT_FOUND
-              message: Nasabah tidak ditemukan
+              message: Data tidak ditemukan
     Conflict:
       description: Duplikat atau konflik state.
       content:
         application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
           example:
             error:
               code: CONFLICT
               message: Data sudah ada
     BusinessRule:
-      description: Pelanggaran aturan bisnis (mis. harga acuan tidak tersedia).
+      description: Pelanggaran aturan bisnis (mis. harga acuan tidak tersedia atau saldo kurang).
       content:
         application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
           example:
             error:
               code: BUSINESS_RULE
@@ -238,14 +1474,22 @@ components:
       description: Batas percobaan terlampaui.
       content:
         application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
           example:
             error:
               code: TOO_MANY_REQUESTS
-              message: Terlalu banyak percobaan, coba lagi nanti
+              message: Terlalu banyak percobaan. Coba lagi beberapa saat lagi.
 
   schemas:
+    PaginationMeta:
+      type: object
+      required: [page, limit, total, totalPages]
+      properties:
+        page: { type: integer }
+        limit: { type: integer }
+        total: { type: integer }
+        totalPages: { type: integer }
+
     ErrorResponse:
       type: object
       required: [error]
@@ -264,195 +1508,468 @@ components:
                 - CONFLICT
                 - BUSINESS_RULE
                 - TOO_MANY_REQUESTS
+                - PAYLOAD_TOO_LARGE
                 - INTERNAL_ERROR
-            message:
-              type: string
+            message: { type: string }
             details:
               type: array
               items:
                 type: object
                 properties:
-                  path:
-                    type: string
-                  message:
-                    type: string
+                  field: { type: string }
+                  message: { type: string }
 
     RegisterRequest:
       type: object
       required: [name, email, password]
       properties:
-        name:
-          type: string
-          minLength: 2
-          maxLength: 120
-        email:
-          type: string
-          format: email
-        password:
-          type: string
-          minLength: 8
-          description: Wajib mengandung huruf dan angka.
-        phone:
-          type: string
-          pattern: '^(\+62|62|0)8[0-9]{7,12}$'
-        address:
-          type: string
-          maxLength: 200
-        rt:
-          type: string
-          maxLength: 3
-        rw:
-          type: string
-          maxLength: 3
+        name: { type: string, minLength: 2, maxLength: 120 }
+        email: { type: string, format: email }
+        password: { type: string, minLength: 8 }
+        phone: { type: string, pattern: '^(\+62|62|0)8[0-9]{7,12}$' }
+        address: { type: string, maxLength: 200 }
+        rt: { type: string, maxLength: 3 }
+        rw: { type: string, maxLength: 3 }
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 1 }
 
     RegisterResponse:
       type: object
       required: [user, balanceGram]
       properties:
-        user:
-          $ref: '#/components/schemas/User'
-        balanceGram:
-          type: integer
-          minimum: 0
+        user: { $ref: '#/components/schemas/User' }
+        balanceGram: { type: integer, minimum: 0 }
 
     User:
       type: object
       required: [id, name, email, role, status]
       properties:
-        id:
-          type: string
-        name:
-          type: string
-        email:
-          type: string
-          format: email
-        role:
-          type: string
-          enum: [ADMIN, PETUGAS, NASABAH]
-        status:
-          type: string
-          enum: [ACTIVE, INACTIVE]
-        memberCode:
-          type: [string, 'null']
-        phone:
-          type: [string, 'null']
-        address:
-          type: [string, 'null']
-        rt:
-          type: [string, 'null']
-        rw:
-          type: [string, 'null']
-        createdAt:
-          type: string
-          format: date-time
+        id: { type: string }
+        name: { type: string }
+        email: { type: string, format: email }
+        role: { type: string, enum: [ADMIN, PETUGAS, NASABAH] }
+        status: { type: string, enum: [ACTIVE, INACTIVE] }
+        memberCode: { type: [string, 'null'] }
+        phone: { type: [string, 'null'] }
+        address: { type: [string, 'null'] }
+        rt: { type: [string, 'null'] }
+        rw: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+
+    UserSummary:
+      allOf:
+        - $ref: '#/components/schemas/User'
+        - type: object
+          properties:
+            balanceGram: { type: integer }
+
+    MeProfile:
+      allOf:
+        - $ref: '#/components/schemas/User'
+        - type: object
+          required: [balanceGram]
+          properties:
+            balanceGram: { type: integer }
+
+    BalanceSummary:
+      type: object
+      required: [balanceGram, balanceKg, totalDepositedGram, totalDepositedKg, estimatedTotalValue, depositCount]
+      properties:
+        balanceGram: { type: integer }
+        balanceKg: { type: string }
+        totalDepositedGram: { type: integer }
+        totalDepositedKg: { type: string }
+        estimatedTotalValue: { type: integer }
+        depositCount: { type: integer }
+
+    LedgerEntry:
+      type: object
+      required: [id, direction, weightDeltaGram, weightDeltaKg, weightAfterGram, weightAfterKg, refType, createdAt]
+      properties:
+        id: { type: string }
+        direction: { type: string, enum: [CREDIT, DEBIT] }
+        weightDeltaGram: { type: integer }
+        weightDeltaKg: { type: string }
+        weightAfterGram: { type: integer }
+        weightAfterKg: { type: string }
+        refType: { type: string, enum: [DEPOSIT, DEPOSIT_VOID] }
+        note: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+
+    WasteCategory:
+      type: string
+      enum: [PLASTIK, KERTAS, LOGAM, KACA, ORGANIK, LAINNYA]
+
+    WastePrice:
+      type: object
+      required: [pricePerKg, effectiveFrom]
+      properties:
+        id: { type: string }
+        pricePerKg: { type: integer }
+        effectiveFrom: { type: string, format: date }
+
+    WasteType:
+      type: object
+      required: [id, code, name, category, isActive]
+      properties:
+        id: { type: string }
+        code: { type: string }
+        name: { type: string }
+        category: { $ref: '#/components/schemas/WasteCategory' }
+        description: { type: [string, 'null'] }
+        isActive: { type: boolean }
+        activePrice:
+          oneOf:
+            - $ref: '#/components/schemas/WastePrice'
+            - { type: 'null' }
+
+    WasteTypeDetail:
+      allOf:
+        - $ref: '#/components/schemas/WasteType'
+        - type: object
+          properties:
+            prices:
+              type: array
+              items: { $ref: '#/components/schemas/WastePrice' }
+
+    CreateWasteTypeRequest:
+      type: object
+      required: [code, name, category]
+      properties:
+        code: { type: string, minLength: 2, maxLength: 20 }
+        name: { type: string, minLength: 2, maxLength: 80 }
+        category: { $ref: '#/components/schemas/WasteCategory' }
+        description: { type: string, maxLength: 300 }
+
+    UpdateWasteTypeRequest:
+      type: object
+      properties:
+        code: { type: string, minLength: 2, maxLength: 20 }
+        name: { type: string, minLength: 2, maxLength: 80 }
+        category: { $ref: '#/components/schemas/WasteCategory' }
+        description: { type: string, maxLength: 300 }
+        isActive: { type: boolean }
+
+    CreateWastePriceRequest:
+      type: object
+      required: [pricePerKg, effectiveFrom]
+      properties:
+        pricePerKg: { type: integer, minimum: 1 }
+        effectiveFrom: { type: string, format: date }
 
     DepositItemRequest:
       type: object
       required: [wasteTypeId, weightKg]
       properties:
-        wasteTypeId:
-          type: string
-          description: CUID jenis sampah.
-        weightKg:
-          type: number
-          minimum: 0.1
-          maximum: 500
+        wasteTypeId: { type: string }
+        weightKg: { type: number, minimum: 0.1, maximum: 500 }
 
     CreateDepositRequest:
       type: object
       required: [nasabahId, items]
       properties:
-        nasabahId:
-          type: string
-          description: CUID pengguna berperan NASABAH.
-        depositedAt:
-          type: string
-          format: date-time
-          description: Default waktu server bila tidak dikirim.
+        nasabahId: { type: string }
+        depositedAt: { type: string, format: date-time }
         items:
           type: array
           minItems: 1
           maxItems: 20
-          items:
-            $ref: '#/components/schemas/DepositItemRequest'
+          items: { $ref: '#/components/schemas/DepositItemRequest' }
 
     DepositResponse:
       type: object
-      required:
-        - id
-        - code
-        - totalWeightGram
-        - totalWeightKg
-        - estimatedValue
-        - status
-        - items
-        - balanceAfterGram
-        - balanceAfterKg
+      required: [id, code, totalWeightGram, totalWeightKg, estimatedValue, status, items]
       properties:
-        id:
-          type: string
-        code:
-          type: string
-          pattern: '^DEP-\d{8}-\d{4}$'
+        id: { type: string }
+        code: { type: string, pattern: '^DEP-\d{8}-\d{4}$' }
         nasabah:
           type: object
           properties:
-            id:
-              type: string
-            name:
-              type: string
-            memberCode:
-              type: [string, 'null']
+            id: { type: string }
+            name: { type: string }
+            memberCode: { type: [string, 'null'] }
         officer:
           type: object
           properties:
-            id:
-              type: string
-            name:
-              type: string
-        depositedAt:
-          type: string
-          format: date-time
-        totalWeightGram:
-          type: integer
-        totalWeightKg:
-          type: string
-        estimatedValue:
-          type: integer
-        status:
-          type: string
-          enum: [CONFIRMED, VOID]
-        voidReason:
-          type: [string, 'null']
-        voidedAt:
-          type: [string, 'null']
-          format: date-time
+            id: { type: string }
+            name: { type: string }
+        depositedAt: { type: string, format: date-time }
+        totalWeightGram: { type: integer }
+        totalWeightKg: { type: string }
+        estimatedValue: { type: integer }
+        status: { type: string, enum: [CONFIRMED, VOID] }
+        voidReason: { type: [string, 'null'] }
+        voidedAt: { type: [string, 'null'], format: date-time }
         items:
           type: array
           items:
             type: object
-            required:
-              - wasteTypeId
-              - weightGram
-              - weightKg
-              - unitPricePerKg
-              - estimatedSubtotal
             properties:
-              wasteTypeId:
-                type: string
-              name:
-                type: string
-              code:
-                type: string
-              weightGram:
-                type: integer
-              weightKg:
-                type: string
-              unitPricePerKg:
-                type: integer
-              estimatedSubtotal:
-                type: integer
-        balanceAfterGram:
-          type: integer
-        balanceAfterKg:
-          type: string
+              wasteTypeId: { type: string }
+              name: { type: string }
+              code: { type: string }
+              weightGram: { type: integer }
+              weightKg: { type: string }
+              unitPricePerKg: { type: integer }
+              estimatedSubtotal: { type: integer }
+        balanceAfterGram: { type: integer }
+        balanceAfterKg: { type: string }
+
+    CreatePickupRequest:
+      type: object
+      required: [requestedDate, timeWindow, address]
+      properties:
+        requestedDate: { type: string, format: date }
+        timeWindow: { type: string, enum: [PAGI, SIANG, SORE] }
+        address: { type: string, minLength: 10, maxLength: 200 }
+        note: { type: string, maxLength: 300 }
+        estimatedWeightKg: { type: number, minimum: 0.1, maximum: 500 }
+
+    Pickup:
+      type: object
+      required: [id, code, requestedDate, timeWindow, address, status]
+      properties:
+        id: { type: string }
+        code: { type: string, pattern: '^PU-\d{8}-\d{4}$' }
+        requestedDate: { type: string, format: date }
+        timeWindow: { type: string, enum: [PAGI, SIANG, SORE] }
+        address: { type: string }
+        note: { type: [string, 'null'] }
+        estimatedWeightGram: { type: [integer, 'null'] }
+        estimatedWeightKg: { type: [string, 'null'] }
+        status: { type: string, enum: [PENDING, APPROVED, COMPLETED, REJECTED, CANCELED] }
+        scheduledAt: { type: [string, 'null'], format: date-time }
+        rejectionReason: { type: [string, 'null'] }
+        nasabah:
+          type: object
+          properties:
+            id: { type: string }
+            name: { type: string }
+            memberCode: { type: [string, 'null'] }
+        officer:
+          type: ['object', 'null']
+          properties:
+            id: { type: string }
+            name: { type: string }
+        deposit:
+          type: ['object', 'null']
+          properties:
+            id: { type: string }
+            code: { type: string }
+            totalWeightGram: { type: integer }
+            totalWeightKg: { type: string }
+            estimatedValue: { type: integer }
+
+    CreateHouseholdRequest:
+      type: object
+      required: [headName, memberCount, address, rt, rw, kelurahan]
+      properties:
+        headName: { type: string, minLength: 2, maxLength: 120 }
+        memberCount: { type: integer, minimum: 1, maximum: 30 }
+        address: { type: string, minLength: 5, maxLength: 200 }
+        rt: { type: string, pattern: '^\d{1,3}$' }
+        rw: { type: string, pattern: '^\d{1,3}$' }
+        kelurahan: { type: string, minLength: 2, maxLength: 80 }
+        note: { type: string, maxLength: 300 }
+
+    UpdateHouseholdRequest:
+      type: object
+      properties:
+        headName: { type: string, minLength: 2, maxLength: 120 }
+        memberCount: { type: integer, minimum: 1, maximum: 30 }
+        address: { type: string, minLength: 5, maxLength: 200 }
+        rt: { type: string, pattern: '^\d{1,3}$' }
+        rw: { type: string, pattern: '^\d{1,3}$' }
+        kelurahan: { type: string, minLength: 2, maxLength: 80 }
+        note: { type: string, maxLength: 300 }
+
+    SortingRecord:
+      type: object
+      required: [id, period, isSorting, organicGram, inorganicGram, residueGram, totalGram]
+      properties:
+        id: { type: string }
+        period: { type: string }
+        isSorting: { type: boolean }
+        organicGram: { type: integer }
+        organicKg: { type: string }
+        inorganicGram: { type: integer }
+        inorganicKg: { type: string }
+        residueGram: { type: integer }
+        residueKg: { type: string }
+        totalGram: { type: integer }
+        totalKg: { type: string }
+        residueRatio: { type: [number, 'null'] }
+        note: { type: [string, 'null'] }
+
+    UpsertSortingRequest:
+      type: object
+      required: [householdId, period, isSorting, organicKg, inorganicKg, residueKg]
+      properties:
+        householdId: { type: string }
+        period: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        isSorting: { type: boolean }
+        organicKg: { type: number, minimum: 0, maximum: 500 }
+        inorganicKg: { type: number, minimum: 0, maximum: 500 }
+        residueKg: { type: number, minimum: 0, maximum: 500 }
+        note: { type: string, maxLength: 300 }
+
+    Household:
+      type: object
+      required: [id, headName, memberCount, address, rt, rw, kelurahan]
+      properties:
+        id: { type: string }
+        headName: { type: string }
+        memberCount: { type: integer }
+        address: { type: string }
+        rt: { type: string }
+        rw: { type: string }
+        kelurahan: { type: string }
+        note: { type: [string, 'null'] }
+        currentRecord:
+          oneOf:
+            - $ref: '#/components/schemas/SortingRecord'
+            - { type: 'null' }
+
+    HouseholdDetail:
+      allOf:
+        - $ref: '#/components/schemas/Household'
+        - type: object
+          properties:
+            records:
+              type: array
+              items: { $ref: '#/components/schemas/SortingRecord' }
+
+    AreaSortingSummary:
+      type: object
+      required: [rt, houses, sortedHouses, organic, inorganic, residue, total]
+      properties:
+        rt: { type: string }
+        houses: { type: integer }
+        sortedHouses: { type: integer }
+        organic: { type: integer }
+        inorganic: { type: integer }
+        residue: { type: integer }
+        total: { type: integer }
+        residueRatio: { type: [number, 'null'] }
+
+    ActivityCategory:
+      type: string
+      enum: [SOSIALISASI, PENDAMPINGAN, PENDATAAN, KOORDINASI, PELATIHAN, LAINNYA]
+
+    CreateActivityRequest:
+      type: object
+      required: [date, category, title, description]
+      properties:
+        date: { type: string, format: date }
+        category: { $ref: '#/components/schemas/ActivityCategory' }
+        title: { type: string, minLength: 5, maxLength: 150 }
+        description: { type: string, minLength: 10, maxLength: 1000 }
+        quantity: { type: integer, minimum: 0, maximum: 1000000 }
+        unit: { type: string, maxLength: 20 }
+        evidenceUrl: { type: string, format: uri }
+
+    UpdateActivityRequest:
+      type: object
+      properties:
+        date: { type: string, format: date }
+        category: { $ref: '#/components/schemas/ActivityCategory' }
+        title: { type: string, minLength: 5, maxLength: 150 }
+        description: { type: string, minLength: 10, maxLength: 1000 }
+        quantity: { type: integer, minimum: 0, maximum: 1000000 }
+        unit: { type: string, maxLength: 20 }
+        evidenceUrl: { type: string, format: uri }
+
+    Activity:
+      type: object
+      required: [id, date, category, title, description]
+      properties:
+        id: { type: string }
+        userId: { type: string }
+        date: { type: string, format: date }
+        category: { $ref: '#/components/schemas/ActivityCategory' }
+        title: { type: string }
+        description: { type: string }
+        quantity: { type: [integer, 'null'] }
+        unit: { type: [string, 'null'] }
+        evidenceUrl: { type: [string, 'null'] }
+        user:
+          type: object
+          properties:
+            id: { type: string }
+            name: { type: string }
+            role: { type: string }
+
+    ReportSummary:
+      type: object
+      properties:
+        period:
+          type: object
+          properties:
+            from: { type: string, format: date }
+            to: { type: string, format: date }
+        deposits:
+          type: object
+          properties:
+            count: { type: integer }
+            totalWeightGram: { type: integer }
+            totalWeightKg: { type: string }
+            estimatedValue: { type: integer }
+        activeNasabah: { type: integer }
+        households: { type: integer }
+        totalBalanceGram: { type: integer }
+        totalBalanceKg: { type: string }
+        sorting:
+          type: object
+          properties:
+            organicGram: { type: integer }
+            organicKg: { type: string }
+            inorganicGram: { type: integer }
+            inorganicKg: { type: string }
+            residueGram: { type: integer }
+            residueKg: { type: string }
+            totalGram: { type: integer }
+            totalKg: { type: string }
+            residueRatio: { type: [number, 'null'] }
+            sortedHouseholds: { type: integer }
+            recordedHouseholds: { type: integer }
+
+    ReportWasteTypeRow:
+      type: object
+      properties:
+        wasteTypeId: { type: string }
+        name: { type: string }
+        code: { type: string }
+        category: { $ref: '#/components/schemas/WasteCategory' }
+        totalWeightGram: { type: integer }
+        totalWeightKg: { type: string }
+        estimatedValue: { type: integer }
+        itemCount: { type: integer }
+
+    PublicStats:
+      type: object
+      properties:
+        period: { type: string }
+        households: { type: integer }
+        householdsRecorded: { type: integer }
+        householdsSorting: { type: integer }
+        organicGram: { type: integer }
+        organicKg: { type: string }
+        inorganicGram: { type: integer }
+        inorganicKg: { type: string }
+        residueGram: { type: integer }
+        residueKg: { type: string }
+        totalGram: { type: integer }
+        totalKg: { type: string }
+        residueRatio: { type: [number, 'null'] }
+        deposits:
+          type: object
+          properties:
+            count: { type: integer }
+            totalWeightGram: { type: integer }
+            totalWeightKg: { type: string }
+            estimatedValue: { type: integer }

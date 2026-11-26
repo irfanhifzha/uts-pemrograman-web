@@ -1,104 +1,86 @@
 'use client';
 
 import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { registerSchema, type RegisterInput } from '@rekampilah/shared';
+import { api, ApiClientError } from '@/lib/api';
+import { Button, Input } from '@/components/ui';
 
 export default function RegisterPage() {
-  const [form, setForm] = useState({
-    name: '',
-    email: '',
-    password: '',
-    phone: '',
-    address: '',
-    rt: '',
-    rw: '',
+  const [serverError, setServerError] = useState('');
+  const {
+    register,
+    handleSubmit,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm<RegisterInput>({
+    resolver: zodResolver(registerSchema),
+    defaultValues: {
+      name: '',
+      email: '',
+      password: '',
+      phone: '',
+      address: '',
+      rt: '',
+      rw: '',
+    },
   });
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
 
-  function update(field: keyof typeof form) {
-    return (event: React.ChangeEvent<HTMLInputElement>) =>
-      setForm((prev) => ({ ...prev, [field]: event.target.value }));
-  }
-
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    setError('');
-    setLoading(true);
+  async function onSubmit(values: RegisterInput) {
+    setServerError('');
     try {
-      const res = await fetch('/api/v1/auth/register', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
-      });
-      if (!res.ok) {
-        const body = await res.json().catch(() => null);
-        const detail = body?.error?.details?.[0]?.message;
-        setError(detail ?? body?.error?.message ?? 'Gagal mendaftar');
-        return;
-      }
+      await api.post('/auth/register', values);
       window.location.href = '/dashboard';
-    } finally {
-      setLoading(false);
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        if (err.details?.length) {
+          for (const item of err.details) {
+            const key = (item.field ?? item.path) as keyof RegisterInput | undefined;
+            if (key) setError(key, { message: item.message });
+          }
+        }
+        setServerError(err.message);
+      } else {
+        setServerError('Gagal mendaftar, coba lagi');
+      }
     }
   }
 
   return (
     <main className="flex min-h-screen items-center justify-center px-4 py-10">
-      <form onSubmit={submit} className="card w-full max-w-lg space-y-4">
+      <form onSubmit={handleSubmit(onSubmit)} className="card w-full max-w-lg space-y-4" noValidate>
         <div>
           <h1 className="text-2xl font-bold text-brand-700">Daftar Anggota</h1>
           <p className="text-slate-600">Nomor anggota dibuat otomatis setelah mendaftar.</p>
         </div>
 
-        {error && <p className="rounded-lg bg-red-50 p-3 text-red-700">{error}</p>}
+        {serverError && <p className="rounded-lg bg-red-50 p-3 text-red-700">{serverError}</p>}
 
-        <div>
-          <label className="label">Nama lengkap</label>
-          <input className="input" value={form.name} onChange={update('name')} required />
-        </div>
+        <Input label="Nama lengkap" error={errors.name?.message} {...register('name')} />
 
-        <div>
-          <label className="label">Email</label>
-          <input type="email" className="input" value={form.email} onChange={update('email')} required />
-        </div>
+        <Input label="Email" type="email" error={errors.email?.message} {...register('email')} />
 
-        <div>
-          <label className="label">Kata sandi (min. 8 karakter, huruf & angka)</label>
-          <input
-            type="password"
-            className="input"
-            value={form.password}
-            onChange={update('password')}
-            required
-          />
-        </div>
+        <Input
+          label="Kata sandi (min. 8 karakter, huruf & angka)"
+          type="password"
+          error={errors.password?.message}
+          {...register('password')}
+        />
 
         <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="label">Telepon</label>
-            <input className="input" value={form.phone} onChange={update('phone')} placeholder="08..." />
-          </div>
+          <Input label="Telepon" placeholder="08..." error={errors.phone?.message} {...register('phone')} />
           <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="label">RT</label>
-              <input className="input" value={form.rt} onChange={update('rt')} placeholder="03" />
-            </div>
-            <div>
-              <label className="label">RW</label>
-              <input className="input" value={form.rw} onChange={update('rw')} placeholder="07" />
-            </div>
+            <Input label="RT" placeholder="03" error={errors.rt?.message} {...register('rt')} />
+            <Input label="RW" placeholder="07" error={errors.rw?.message} {...register('rw')} />
           </div>
         </div>
 
-        <div>
-          <label className="label">Alamat</label>
-          <input className="input" value={form.address} onChange={update('address')} />
-        </div>
+        <Input label="Alamat" error={errors.address?.message} {...register('address')} />
 
-        <button type="submit" className="btn-primary w-full" disabled={loading}>
-          {loading ? 'Memproses...' : 'Daftar'}
-        </button>
+        <Button type="submit" className="w-full" disabled={isSubmitting}>
+          {isSubmitting ? 'Memproses...' : 'Daftar'}
+        </Button>
 
         <p className="text-center text-slate-600">
           Sudah punya akun?{' '}

@@ -1,26 +1,64 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { api, ApiClientError } from '@/lib/api';
+import { Button, WeightInput } from '@/components/ui';
 
-interface Props {
-  households: { id: string; headName: string; rt: string }[];
-  defaultPeriod: string;
+export interface SortingHouseholdOption {
+  id: string;
+  headName: string;
+  rt: string;
+  filled: boolean;
+  existing?: {
+    isSorting: boolean;
+    organicKg: string;
+    inorganicKg: string;
+    residueKg: string;
+  } | null;
 }
 
-export function SortingForm({ households, defaultPeriod }: Props) {
+interface Props {
+  households: SortingHouseholdOption[];
+  defaultPeriod: string;
+  initialHouseholdId?: string;
+}
+
+export function SortingForm({ households, defaultPeriod, initialHouseholdId }: Props) {
   const router = useRouter();
-  const [form, setForm] = useState({
-    householdId: '',
-    period: defaultPeriod,
-    isSorting: true,
-    organicKg: '',
-    inorganicKg: '',
-    residueKg: '',
-  });
+  const firstUnfilled = households.find((h) => !h.filled)?.id ?? households[0]?.id ?? '';
+  const startId = initialHouseholdId && households.some((h) => h.id === initialHouseholdId)
+    ? initialHouseholdId
+    : firstUnfilled;
+
+  const [householdId, setHouseholdId] = useState(startId);
+  const [period, setPeriod] = useState(defaultPeriod);
+  const [isSorting, setIsSorting] = useState(true);
+  const [organicKg, setOrganicKg] = useState('');
+  const [inorganicKg, setInorganicKg] = useState('');
+  const [residueKg, setResidueKg] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const selected = households.find((h) => h.id === householdId);
+    if (selected?.existing) {
+      setIsSorting(selected.existing.isSorting);
+      setOrganicKg(selected.existing.organicKg);
+      setInorganicKg(selected.existing.inorganicKg);
+      setResidueKg(selected.existing.residueKg);
+    } else {
+      setIsSorting(true);
+      setOrganicKg('');
+      setInorganicKg('');
+      setResidueKg('');
+    }
+  }, [householdId, households]);
+
+  useEffect(() => {
+    setPeriod(defaultPeriod);
+  }, [defaultPeriod]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -28,52 +66,52 @@ export function SortingForm({ households, defaultPeriod }: Props) {
     setSuccess('');
     setLoading(true);
     try {
-      const res = await fetch('/api/v1/sorting-records', {
-        method: 'PUT',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          householdId: form.householdId,
-          period: form.period,
-          isSorting: form.isSorting,
-          organicKg: Number(form.organicKg.replace(',', '.') || 0),
-          inorganicKg: Number(form.inorganicKg.replace(',', '.') || 0),
-          residueKg: Number(form.residueKg.replace(',', '.') || 0),
-        }),
+      const body = await api.put<{ data: { period: string; totalKg: string } }>('/sorting-records', {
+        householdId,
+        period,
+        isSorting,
+        organicKg: Number(organicKg.replace(',', '.') || 0),
+        inorganicKg: Number(inorganicKg.replace(',', '.') || 0),
+        residueKg: Number(residueKg.replace(',', '.') || 0),
       });
-      const body = await res.json().catch(() => null);
-      if (!res.ok) {
-        setError(body?.error?.message ?? 'Gagal menyimpan catatan');
-        return;
-      }
+
+      const currentIndex = households.findIndex((h) => h.id === householdId);
+      const nextUnfilled =
+        households.slice(currentIndex + 1).find((h) => !h.filled) ??
+        households.find((h) => !h.filled && h.id !== householdId);
+
       setSuccess(`Catatan ${body.data.period} tersimpan (${body.data.totalKg} kg).`);
-      setForm({ ...form, organicKg: '', inorganicKg: '', residueKg: '' });
+      if (nextUnfilled) {
+        setHouseholdId(nextUnfilled.id);
+      }
       router.refresh();
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Gagal menyimpan catatan');
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <form onSubmit={submit} className="card space-y-3">
+    <form id="form-pemilahan" onSubmit={submit} className="card space-y-4">
       <h2 className="text-xl font-bold">Catat pemilahan bulanan</h2>
 
-      {error && <p className="text-sm text-red-700">{error}</p>}
-      {success && <p className="text-sm text-green-700">{success}</p>}
+      {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      {success && <p className="rounded-lg bg-green-50 p-3 text-sm text-green-800">{success}</p>}
 
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label className="label">Rumah</label>
           <select
             className="input"
-            value={form.householdId}
-            onChange={(e) => setForm({ ...form, householdId: e.target.value })}
+            value={householdId}
+            onChange={(e) => setHouseholdId(e.target.value)}
             required
           >
             <option value="">Pilih rumah</option>
             {households.map((row) => (
               <option key={row.id} value={row.id}>
-                {row.headName} (RT {row.rt})
+                {row.headName} (RT {row.rt}) {row.filled ? '✓' : '— belum'}
               </option>
             ))}
           </select>
@@ -83,8 +121,8 @@ export function SortingForm({ households, defaultPeriod }: Props) {
           <input
             type="month"
             className="input"
-            value={form.period}
-            onChange={(e) => setForm({ ...form, period: e.target.value })}
+            value={period}
+            onChange={(e) => setPeriod(e.target.value)}
             required
           />
         </div>
@@ -94,30 +132,42 @@ export function SortingForm({ households, defaultPeriod }: Props) {
         <input
           type="checkbox"
           className="h-6 w-6"
-          checked={form.isSorting}
-          onChange={(e) => setForm({ ...form, isSorting: e.target.checked })}
+          checked={isSorting}
+          onChange={(e) => setIsSorting(e.target.checked)}
         />
         <span className="font-semibold">Rumah ini sudah memilah</span>
       </label>
 
-      <div className="grid gap-2 sm:grid-cols-3">
-        <div>
-          <label className="label">Organik (kg)</label>
-          <input className="input" inputMode="decimal" value={form.organicKg} onChange={(e) => setForm({ ...form, organicKg: e.target.value })} placeholder="29,08" />
-        </div>
-        <div>
-          <label className="label">Anorganik (kg)</label>
-          <input className="input" inputMode="decimal" value={form.inorganicKg} onChange={(e) => setForm({ ...form, inorganicKg: e.target.value })} placeholder="25,56" />
-        </div>
-        <div>
-          <label className="label">Residu (kg)</label>
-          <input className="input" inputMode="decimal" value={form.residueKg} onChange={(e) => setForm({ ...form, residueKg: e.target.value })} placeholder="16,57" />
-        </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <WeightInput
+          label="Organik (kg)"
+          value={organicKg}
+          min={0}
+          max={500}
+          placeholder="29,08"
+          onChange={setOrganicKg}
+        />
+        <WeightInput
+          label="Anorganik (kg)"
+          value={inorganicKg}
+          min={0}
+          max={500}
+          placeholder="25,56"
+          onChange={setInorganicKg}
+        />
+        <WeightInput
+          label="Residu (kg)"
+          value={residueKg}
+          min={0}
+          max={500}
+          placeholder="16,57"
+          onChange={setResidueKg}
+        />
       </div>
 
-      <button type="submit" className="btn-primary" disabled={loading}>
+      <Button type="submit" disabled={loading || !householdId}>
         {loading ? 'Menyimpan...' : 'Simpan & Lanjut'}
-      </button>
+      </Button>
     </form>
   );
 }

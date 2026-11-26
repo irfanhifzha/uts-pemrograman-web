@@ -25,5 +25,6 @@ export async function areas(req: Request, res: Response) {
 
 export async function publicStats(_req: Request, res: Response) {
   const data = await publicService.stats();
+  res.setHeader('Cache-Control', 'public, max-age=60');
   res.json({ data });
 }

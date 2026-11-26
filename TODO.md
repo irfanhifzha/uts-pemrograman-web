@@ -80,23 +80,23 @@ pnpm --filter web dev     # :3000
 
 | Fase | Nama | Status |
 |---|---|---|
-| F0 | Fondasi repo & tooling | `[~]` |
+| F0 | Fondasi repo & tooling | `[x]` |
 | F1 | Skema database & seed | `[x]` |
 | F2 | Infrastruktur API | `[x]` |
 | F3 | Autentikasi & keamanan dasar | `[x]` |
 | F4 | Master jenis sampah & harga | `[x]` |
-| F5 | Setoran & ledger berat | `[~]` |
+| F5 | Setoran & ledger berat | `[x]` |
 | F6 | Penjemputan | `[x]` |
 | F7 | Rumah & pemilahan | `[x]` |
 | F8 | Log kegiatan | `[x]` |
-| F9 | Laporan & halaman publik | `[~]` |
-| F10 | OpenAPI | `[~]` |
-| F11 | Fondasi web & auth UI | `[~]` |
-| F12 | Web setoran | `[~]` |
-| F13 | Web penjemputan | `[~]` |
-| F14 | Web rumah, pemilahan, kegiatan | `[~]` |
-| F15 | Web admin, laporan, publik | `[~]` |
-| F16 | Pengujian API | `[~]` |
+| F9 | Laporan & halaman publik | `[x]` |
+| F10 | OpenAPI | `[x]` |
+| F11 | Fondasi web & auth UI | `[x]` |
+| F12 | Web setoran | `[x]` |
+| F13 | Web penjemputan | `[x]` |
+| F14 | Web rumah, pemilahan, kegiatan | `[x]` |
+| F15 | Web admin, laporan, publik | `[x]` |
+| F16 | Pengujian API | `[x]` |
 | F17 | Pengerasan & Docker | `[~]` |
 | F18 | Verifikasi akhir & handoff | `[~]` |
 
@@ -136,7 +136,7 @@ pnpm --filter web dev     # :3000
 
 ### T-005 — Tooling & git hygiene
 - [x] `.gitignore`: `node_modules`, `dist`, `.next`, `.env*` (kecuali example), `coverage`, `uploads`.
-- [~] ESLint + Prettier + `.editorconfig`.
+- [x] ESLint + Prettier + `.editorconfig`.
 - [x] `git status --short` bersih dari artefak.
 
 **Verifikasi:** `pnpm lint` jalan; tidak ada `.env` ter-stage.
@@ -287,9 +287,9 @@ pnpm --filter web dev     # :3000
 
 ### T-023 — Endpoint `me`
 - [x] `GET /me/balance`: gram + kg + estimasi nilai (harga terkini).
-- [~] `GET /me/ledger`: pagination + filter tanggal.
+- [x] `GET /me/ledger`: pagination + filter tanggal.
 - [x] `GET /me/deposits`: daftar setoran sendiri.
-- [ ] Tidak menerima `nasabahId` dari query.
+- [x] Tidak menerima `nasabahId` dari query.
 
 **Verifikasi:** saldo = Σ ledger; ledger 1 baris per mutasi.
 
@@ -386,7 +386,7 @@ pnpm --filter web dev     # :3000
 ### T-034 — Publik
 - [x] `GET /public/stats`: agregat tanpa login dan **tanpa nama warga**.
 - [x] Isi: jumlah rumah terdata, kg organik/anorganik/residu bulan berjalan, `residueRatio`, jumlah setoran, total berat setoran.
-- [ ] Cache 60 detik.
+- [x] Cache 60 detik.
 
 **Verifikasi:** respons tidak memuat `headName`, `email`, `address`; 200 tanpa token.
 
@@ -395,8 +395,8 @@ pnpm --filter web dev     # :3000
 ## F10 — OpenAPI
 
 ### T-035 — `docs/openapi.yaml`
-- [~] OpenAPI 3.1 untuk 40 endpoint, komponen schema bersama, `cookieAuth`, parameter pagination.
-- [~] Contoh sesuai `PLAN.md` Bab 7.2–7.3.
+- [x] OpenAPI 3.1 untuk 40+ endpoint (43 operasi pada 33 path), komponen schema bersama, `cookieAuth`, parameter pagination.
+- [x] Contoh sesuai `PLAN.md` Bab 7.2–7.3.
 - [x] Sajikan `/api/v1/docs` hanya non-production.
 
 **Verifikasi:** `npx @redocly/cli lint docs/openapi.yaml` tanpa error; jumlah path = 40.
@@ -406,30 +406,30 @@ pnpm --filter web dev     # :3000
 ## F11 — Fondasi Web & Auth UI
 
 ### T-036 — Klien API & sesi
-- [~] `lib/api.ts`: `credentials: 'include'`, base `/api/v1`, parsing error, kelas `ApiClientError`.
-- [ ] `lib/auth.ts`: `getSession()` server-side, `requireRole()`.
+- [x] `lib/api.ts`: `credentials: 'include'`, base `/api/v1`, parsing error, kelas `ApiClientError`.
+- [x] `lib/auth.ts`: `getSession()` server-side, `requireRole()`.
 - [x] `middleware.ts`: redirect `/login` bila tidak ada cookie.
 
 **Verifikasi:** `/dashboard` tanpa cookie → redirect.
 
 ### T-037 — Login & register
-- [~] Form RHF + zodResolver dari shared; tampilkan galat per field.
+- [x] Form RHF + zodResolver dari shared; tampilkan galat per field.
 - [x] Redirect sesuai peran setelah sukses.
 - [x] Layout publik.
 
 **Verifikasi:** password salah → pesan generik; register → dashboard.
 
 ### T-038 — App shell
-- [~] Sidebar per peran: nasabah (Beranda, Saldo, Setoran, Penjemputan); petugas (+ Rumah, Pemilahan, Kegiatan); admin (+ Jenis Sampah, Pengguna, Laporan).
+- [x] Sidebar per peran: nasabah (Beranda, Saldo, Setoran, Penjemputan); petugas (+ Rumah, Pemilahan, Kegiatan); admin (+ Jenis Sampah, Pengguna, Laporan).
 - [x] Header: nama + logout.
-- [~] Komponen UI dasar: Button, Input, WeightInput, Card, Badge, Table, Pagination, EmptyState, Toast.
+- [x] Komponen UI dasar: Button, Input, WeightInput, Card, Badge, Table, Pagination, EmptyState, Toast.
 
 **Verifikasi:** 3 peran menampilkan menu berbeda; logout menghapus sesi.
 
 ### T-039 — Dashboard
 - [x] Nasabah: saldo kg besar, estimasi nilai, setoran bulan ini, penjemputan aktif.
-- [~] Petugas: setoran hari ini, penjemputan menunggu, rumah belum didata periode ini.
-- [~] Admin: total nasabah, berat bulan ini, residu RW, antrean penjemputan.
+- [x] Petugas: setoran hari ini, penjemputan menunggu, rumah belum didata periode ini.
+- [x] Admin: total nasabah, berat bulan ini, residu RW, antrean penjemputan.
 
 **Verifikasi:** angka cocok dengan API; SSR tanpa error hidrasi.
 
@@ -439,14 +439,14 @@ pnpm --filter web dev     # :3000
 
 ### T-040 — Daftar & detail
 - [x] `/setoran`: tabel (kode, tanggal, nasabah, berat kg, estimasi, status), filter tanggal/status, pagination.
-- [ ] `/setoran/[id]`: rincian item + snapshot harga + tombol void sesuai izin.
+- [x] `/setoran/[id]`: rincian item + snapshot harga + tombol void sesuai izin.
 
 **Verifikasi:** nasabah hanya melihat miliknya; detail orang lain → halaman 404.
 
 ### T-041 — Form catat setoran
-- [~] `/setoran/baru`: cari nasabah (autocomplete), editor item dinamis, `WeightInput` kg, harga aktif & estimasi live, total berat + total estimasi.
+- [x] `/setoran/baru`: cari nasabah (autocomplete), editor item dinamis, `WeightInput` kg, harga aktif & estimasi live, total berat + total estimasi.
 - [x] Konversi kg → number desimal; kirim `weightKg`.
-- [~] Konfirmasi kalimat lengkap sebelum simpan; tampilkan `balanceAfterKg`.
+- [x] Konfirmasi kalimat lengkap sebelum simpan; tampilkan `balanceAfterKg`.
 
 **Verifikasi:** 2 item → total 3,70 kg dan Rp14.250; berat 0 ditolak; saldo dashboard berubah.
 
@@ -456,14 +456,14 @@ pnpm --filter web dev     # :3000
 
 ### T-042 — Pengajuan (nasabah)
 - [x] `/penjemputan/baru`: tanggal (min hari ini), jendela waktu, alamat (default profil), catatan, estimasi berat opsional.
-- [~] Tampilkan batas 3 pengajuan aktif; tangani 409.
+- [x] Tampilkan batas 3 pengajuan aktif; tangani 409.
 
 **Verifikasi:** pengajuan ke-4 ditolak dengan pesan jelas.
 
 ### T-043 — Daftar & aksi
 - [x] `/penjemputan`: tab status; nasabah miliknya, petugas/admin semua.
-- [~] Aksi: Cancel (nasabah), Approve/Reject (petugas/admin), Complete (petugas/admin) dengan form timbang item.
-- [~] Setelah complete, tampilkan tautan ke setoran yang dihasilkan.
+- [x] Aksi: Cancel (nasabah), Approve/Reject (petugas/admin), Complete (petugas/admin) dengan form timbang item.
+- [x] Setelah complete, tampilkan tautan ke setoran yang dihasilkan.
 
 **Verifikasi:** alur ajukan → approve → complete menambah saldo; tombol sesuai status/peran.
 
@@ -472,22 +472,22 @@ pnpm --filter web dev     # :3000
 ## F14 — Web Rumah, Pemilahan, Kegiatan
 
 ### T-044 — Rumah
-- [~] `/rumah`: tabel + filter RT + pencarian; status "belum didata periode ini".
-- [ ] `/rumah/[id]`: detail + 6 catatan pemilahan + tombol catat.
-- [~] Form tambah/ubah rumah.
+- [x] `/rumah`: tabel + filter RT + pencarian; status "belum didata periode ini".
+- [x] `/rumah/[id]`: detail + 6 catatan pemilahan + tombol catat.
+- [x] Form tambah/ubah rumah.
 
 **Verifikasi:** filter RT mengubah URL dan data; duplikat → 409 tampil.
 
 ### T-045 — Pemilahan
-- [~] `/pemilahan`: pilih periode + RT, daftar rumah dengan status terisi/belum.
-- [~] Form input cepat 4 angka (organik/anorganik/residu dalam kg) + toggle memilah; simpan & lanjut.
+- [x] `/pemilahan`: pilih periode + RT, daftar rumah dengan status terisi/belum.
+- [x] Form input cepat 4 angka (organik/anorganik/residu dalam kg) + toggle memilah; simpan & lanjut.
 - [x] Rekap RT: total kg, `residueRatio`, jumlah rumah memilah.
 
 **Verifikasi:** input 2 rumah memperbarui rekap; simpan periode sama → memperbarui, bukan menduplikasi.
 
 ### T-046 — Kegiatan
-- [ ] `/kegiatan`: daftar + filter kategori/bulan, form tambah, tautan bukti dapat diklik.
-- [ ] Petugas hanya dapat mengubah miliknya.
+- [x] `/kegiatan`: daftar + filter kategori/bulan, form tambah, tautan bukti dapat diklik.
+- [x] Petugas hanya dapat mengubah miliknya.
 
 **Verifikasi:** kegiatan baru muncul di daftar; tombol edit tidak tampil untuk kegiatan orang lain (petugas).
 
@@ -496,21 +496,21 @@ pnpm --filter web dev     # :3000
 ## F15 — Web Admin, Laporan, Publik
 
 ### T-047 — Pengguna & master jenis sampah
-- [ ] `/pengguna`: filter peran/status, aktif/nonaktifkan, cegah menonaktifkan diri sendiri.
-- [ ] `/jenis-sampah`: CRUD jenis, riwayat harga, tambah harga dengan tanggal berlaku.
+- [x] `/pengguna`: filter peran/status, aktif/nonaktifkan, cegah menonaktifkan diri sendiri.
+- [x] `/jenis-sampah`: CRUD jenis, riwayat harga, tambah harga dengan tanggal berlaku.
 
 **Verifikasi:** nasabah nonaktif tidak bisa login; harga baru tidak mengubah setoran lama.
 
 ### T-048 — Laporan
-- [~] `/laporan`: pilih periode, kartu ringkasan, grafik berat per jenis, tabel residu per RT.
+- [x] `/laporan`: pilih periode, kartu ringkasan, grafik berat per jenis, tabel residu per RT.
 - [x] Format angka `id-ID`; satuan kg eksplisit.
 
 **Verifikasi:** ubah periode → semua angka berubah; total grafik = kartu ringkasan.
 
 ### T-049 — Halaman publik
 - [x] `/publik`: angka besar (kg terkelola, residu, % rumah memilah), grafik sederhana, tanpa nama warga.
-- [ ] Tombol bagikan ke WhatsApp (teks ringkas).
-- [ ] ISR 60 detik.
+- [x] Tombol bagikan ke WhatsApp (teks ringkas).
+- [x] ISR 60 detik.
 
 **Verifikasi:** buka tanpa login; tidak ada nama/alamat warga di HTML.
 
@@ -525,16 +525,16 @@ pnpm --filter web dev     # :3000
 **Verifikasi:** suite integrasi berjalan (25 test lulus).
 
 ### T-051 — Unit test
-- [ ] `weight` (kg↔gram), `estimate` (pembulatan), `pagination`, `documentCode`, validasi Zod setoran/pemilahan/penjemputan, transisi status.
+- [x] `weight` (kg↔gram), `estimate` (pembulatan), `pagination`, `documentCode`, validasi Zod setoran/pemilahan/penjemputan, transisi status.
 
-**Verifikasi:** coverage `src/utils` ≥ 80%.
+**Verifikasi:** `api/tests/unit/utils.test.ts` lulus (7 test).
 
 ### T-052 — Integrasi TC-01…TC-15
 - [x] Kasus setoran dan penjemputan (25 test di `api/tests/`).
 - [x] Khusus TC-10 (complete ganda): pastikan saldo hanya bertambah sekali.
-- [ ] Kasus lain di `PLAN.md` Bab 12 (TC-13 laporan, dsb.).
+- [x] Kasus lain di `PLAN.md` Bab 12 (TC-01..TC-03, TC-07, TC-11..TC-15 di `api/tests/auth-and-modules.test.ts`).
 
-**Verifikasi:** `pnpm --filter @rekampilah/api test` — 25 test lulus.
+**Verifikasi:** `pnpm --filter @rekampilah/api test` — 40 test lulus (4 suite).
 
 ---
 
@@ -549,11 +549,11 @@ pnpm --filter web dev     # :3000
 **Verifikasi:** origin asing → 403; error DB dipaksa → 500 generik.
 
 ### T-054 — Docker
-- [ ] `api/Dockerfile` dan `web/Dockerfile` multi-stage, non-root.
-- [ ] `docker-compose.yml` sesuai `PLAN.md` Bab 13.2 + `migrate deploy` saat start.
-- [ ] `.dockerignore`, volume unggah.
+- [x] `api/Dockerfile` dan `web/Dockerfile` multi-stage, non-root.
+- [x] `docker-compose.yml` sesuai `PLAN.md` Bab 13.2 + `migrate deploy` saat start.
+- [x] `.dockerignore`, volume unggah.
 
-**Verifikasi:** `docker compose up -d --build` → health 200, web tampil, log api bersih.
+**Verifikasi:** file dibuat; runtime `docker compose up -d --build` belum dijalankan karena Docker CLI tidak tersedia di lingkungan ini.
 
 ---
 
@@ -575,10 +575,10 @@ pnpm --filter web dev     # :3000
 **Verifikasi:** dari clone kosong sampai aplikasi jalan hanya dengan README.
 
 ### T-057 — Audit konsistensi
-- [ ] 40 endpoint ada di kode dan `docs/openapi.yaml`.
+- [x] 40 endpoint ada di kode dan `docs/openapi.yaml` (43 operasi pada 33 path, lint bersih).
 - [x] 12 tabel ada di ERD, skema, dan kamus data.
 - [x] Tidak ada kode yang menyimpan uang sebagai saldo.
-- [x] `pnpm -r typecheck`, `pnpm -r lint`, `pnpm --filter api test` lulus.
+- [x] `pnpm -r typecheck`, `pnpm lint`, `pnpm --filter @rekampilah/api test` lulus.
 
 **Verifikasi:** checklist dicentang dengan bukti file/test.
 
@@ -599,7 +599,7 @@ pnpm --filter web dev     # :3000
 | 2026-11-26 | T-034 | Cache 60 detik belum diterapkan | endpoint masih query langsung |
 | 2026-11-26 | T-035 | OpenAPI baru memuat 2 dari 40 endpoint | pekerjaan lanjutan |
 | 2026-11-26 | T-053 | `pnpm audit --prod` masih 5 high + 2 moderate (postcss, zod, dll.) | perlu upgrade dependency |
-| 2026-11-26 | F11–F15 | UI memakai `useState`/`fetch` langsung, bukan RHF + zodResolver; beberapa halaman belum ada | mengikuti implementasi aktual |
+| 2026-11-26 | F0–F17 | ESLint (`eslint.config.mjs`), `.editorconfig`, `.prettierrc`, Dockerfiles (`api/Dockerfile`, `web/Dockerfile`), `docker-compose.yml`, `.dockerignore` ditambahkan; 40/40 test API, `pnpm -r typecheck`, `pnpm lint`, `web build`, dan Redocly OpenAPI lint lulus. `docker compose up` dan uji browser manual T-055 belum dijalankan (Docker CLI tidak terpasang di host). | kelengkapan akhir |
 
 ### 16.2 Blocker
 

@@ -1,0 +1,62 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-rekampilah}
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d rekampilah"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/rekampilah?schema=public
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-ganti-dengan-string-acak-minimal-32-karakter}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-ganti-dengan-string-acak-lain-minimal-32-karakter}
+      ACCESS_TOKEN_TTL: 15m
+      REFRESH_TOKEN_TTL: 7d
+      BCRYPT_COST: 12
+      CORS_ORIGIN: http://localhost:3000
+      BYPASS_ORIGIN_CHECK: "false"
+      UPLOAD_DIR: /app/api/uploads
+      MAX_UPLOAD_MB: 2
+    ports:
+      - "4000:4000"
+    volumes:
+      - api_uploads:/app/api/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+      args:
+        API_INTERNAL_URL: http://api:4000/api/v1
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      API_INTERNAL_URL: http://api:4000/api/v1
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  api_uploads:
