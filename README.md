@@ -33,7 +33,18 @@ Docker **tidak wajib**. Proyek memakai `embedded-postgres` untuk menjalankan Pos
 
 ### Cara cepat — satu perintah
 
-Setelah `pnpm install` (sekali saja), dari **root repo**:
+Pertama kali (sekali saja), dari **root repo**:
+
+```bash
+pnpm run setup
+```
+
+`setup` adalah perintah bawaan pnpm, jadi harus dipanggil lewat `pnpm run setup`.
+Perintah ini menjalankan `pnpm install`, menyiapkan `.env`, menyalakan database,
+`prisma generate` (bila perlu), `migrate deploy`, dan seed. Bila database belum
+berjalan, script mematikannya lagi setelah selesai.
+
+Selanjutnya satu perintah untuk membuka seluruh stack:
 
 ```bash
 pnpm start:all
@@ -132,7 +143,7 @@ pnpm db:reset
 - **Database gagal start setelah proses sebelumnya mati paksa** — jalankan `pnpm db:stop`, pastikan tidak ada proses `postgres` yang tersisa, lalu `pnpm db:start` lagi.
 - **`pnpm db:start` dijalankan dua kali** — aman. Bila database sudah hidup, perintah hanya melaporkan alamatnya dan keluar dengan kode 0.
 - **Seed dilewati semua** — itu normal; seed bersifat idempotent. Gunakan `pnpm db:reset` bila ingin data demo bersih.
-- **`No test files found` saat menjalankan test** — suite test memang belum diisi; gunakan `pnpm -r typecheck` untuk verifikasi saat ini.
+- **Test gagal dengan `P1001`/database tidak terjangkau** — jalankan `pnpm db:start` lebih dulu; test memakai database `rekampilah_test` di port 5433.
 
 ## Akun demo
 
@@ -160,6 +171,7 @@ Nasabah `nasabah8` sengaja nonaktif untuk menguji penolakan login.
 Dijalankan dari root repo:
 
 ```bash
+pnpm run setup              # install + env + database + migrate + seed (sekali saja)
 pnpm start:all              # env + database + migrate + seed + API + web
 pnpm db:start               # nyalakan PostgreSQL lokal (:5433)
 pnpm db:stop                # matikan PostgreSQL lokal
@@ -173,17 +185,31 @@ pnpm --filter @rekampilah/api exec prisma studio
 pnpm --filter @rekampilah/api exec prisma generate
 pnpm --filter @rekampilah/api exec prisma migrate deploy
 pnpm --filter @rekampilah/api exec prisma db seed
+pnpm --filter @rekampilah/api test      # 25 test integrasi (database harus hidup)
 ```
 
-Perintah `pnpm --filter @rekampilah/api test` saat ini keluar dengan kode 1 karena belum ada berkas test (`api/tests/` masih kosong).
+### Menjalankan test
+
+Database harus hidup (`pnpm db:start` atau `pnpm start:all`), lalu dari root repo:
+
+```bash
+pnpm --filter @rekampilah/api test
+```
+
+Suite Vitest + Supertest berisi 25 test integrasi untuk alur setoran (buat, void,
+saldo, ledger, akses nasabah) dan penjemputan (ajukan, setujui, selesaikan,
+batalkan). Test memakai database `rekampilah_test`, menjalankan migrasi otomatis,
+dan mengosongkan tabel sebelum setiap kasus.
 
 ## Struktur
 
 ```
 api/
+  prisma.config.ts          # konfigurasi Prisma CLI (schema + seed)
   prisma/{schema.prisma,migrations,seed.ts}
   src/{config,controllers,middlewares,routes,services,utils}
-  tests/                    # (belum diisi)
+  tests/{setup.ts,globalSetup.ts,helpers.ts,deposits.test.ts,pickups.test.ts}
+  src/routes/docs.ts         # Swagger UI (non-produksi)
 web/
   src/app/{login,register,publik,(app)/...}
   src/components
@@ -205,7 +231,7 @@ scripts/dev-db.mjs          # CLI `pnpm db:start` / `pnpm db:stop`
 
 ## Belum dikerjakan
 
-- Spesifikasi OpenAPI lengkap 40 endpoint (saat ini `docs/openapi.yaml` memuat 2 endpoint contoh) dan Swagger UI.
+- Spesifikasi OpenAPI lengkap 40 endpoint (saat ini `docs/openapi.yaml` memuat 2 endpoint contoh); Swagger UI sudah tersedia di `/api/v1/docs` pada mode non-produksi.
 - Halaman admin untuk pengguna & master jenis sampah (API-nya sudah ada).
-- Suite test otomatis Vitest + Supertest (15 kasus di `PLAN.md`).
+- Unit test util dan modul di luar setoran/penjemputan (suite integrasi saat ini 25 kasus).
 - Dockerfile & `docker-compose.yml`, unggah bukti kegiatan.

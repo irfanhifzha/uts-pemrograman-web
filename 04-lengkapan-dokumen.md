@@ -699,9 +699,9 @@ export const listDepositsQuery = z.object({
 
 Berkas: `docs/openapi.yaml` (OpenAPI 3.1.0), memuat dua endpoint contoh dengan
 skema komponen bersama: `POST /auth/register` dan `POST /deposits`.
-Aplikasi belum menyajikan route dokumentasi (`/api/v1/docs` belum ada); berkas
-ini siap dipakai Swagger UI/Redoc pada mode non-produksi dan menjadi acuan
-kontrak untuk endpoint lain di tabel F.1.
+Swagger UI disajikan di `GET /api/v1/docs` pada `NODE_ENV` selain `production`
+(`api/src/routes/docs.ts`), sehingga berkas ini dapat dibuka langsung di browser.
+Berkas tersebut menjadi acuan kontrak untuk endpoint lain di tabel F.1.
 
 Ringkasan dua endpoint:
 

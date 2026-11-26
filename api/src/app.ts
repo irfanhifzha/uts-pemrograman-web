@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import pinoHttp from 'pino-http';
 import { env } from './config/env';
 import { apiRouter } from './routes';
+import { docsRouter } from './routes/docs';
 import { errorHandler, notFound } from './middlewares/errorHandler';
 import { checkOrigin } from './middlewares/checkOrigin';
 import { globalLimiter } from './middlewares/rateLimit';
@@ -18,6 +19,7 @@ app.set('trust proxy', 1);
 
 app.use(
   pinoHttp({
+    enabled: env.NODE_ENV !== 'test',
     redact: [
       'req.headers.authorization',
       'req.headers.cookie',
@@ -26,6 +28,11 @@ app.use(
     ],
   }),
 );
+if (env.NODE_ENV !== 'production') {
+  // Swagger UI memakai skrip inline, jadi dipasang sebelum Helmet/CSP.
+  app.use('/api/v1/docs', docsRouter);
+}
+
 app.use(helmet());
 app.use(
   cors({

@@ -286,8 +286,8 @@ Semua mutasi saldo dijalankan dalam transaksi dengan `SELECT ... FOR UPDATE` pad
 | FR-11…FR-15 antarmuka admin | API selesai; halaman web belum dibuat |
 | FR-38 antarmuka kegiatan | API selesai; halaman web belum dibuat |
 | Unggah bukti kegiatan | Endpoint/berkas belum diimplementasikan |
-| OpenAPI & Swagger | Belum ada |
-| Pengujian otomatis | Belum ada di repo; verifikasi masih manual |
+| OpenAPI & Swagger | Swagger UI tersedia di `/api/v1/docs` (non-produksi); `docs/openapi.yaml` baru memuat 2 endpoint contoh |
+| Pengujian otomatis | 25 test integrasi Vitest + Supertest untuk setoran dan penjemputan; unit test util & modul lain belum ada |
 | Docker/compose | Belum ada |
 | NFR-01…NFR-03, NFR-13, NFR-14 | Belum diukur/diuji |
 

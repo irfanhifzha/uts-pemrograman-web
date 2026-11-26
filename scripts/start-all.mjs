@@ -9,10 +9,9 @@
  * Ctrl+C menghentikan API, web, dan database yang dinyalakan oleh perintah ini.
  */
 import { spawn } from 'node:child_process';
-import { existsSync, statSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
 import { isPortOpen, startDatabase, stopDatabase, PORT } from './local-db.mjs';
+import { isPrismaClientOutdated } from './prisma-client.mjs';
+import { spawnPnpm, runPnpm } from './pnpm-cli.mjs';
 
 const API_PORT = 4000;
 const WEB_PORT = 3000;
@@ -22,29 +21,6 @@ const children = [];
 let startedDb = false;
 let shuttingDown = false;
 
-/**
- * pnpm di Windows berupa `pnpm.cmd`, yang hanya bisa dijalankan lewat shell.
- * Argumen di script ini tidak mengandung spasi, jadi aman digabung.
- */
-function spawnPnpm(args, options = {}) {
-  return spawn(`pnpm ${args.join(' ')}`, {
-    shell: true,
-    detached: process.platform !== 'win32',
-    ...options,
-  });
-}
-
-/** Jalankan perintah pnpm sampai selesai; gagal = hentikan start-all. */
-function runPnpm(args, { cwd } = {}) {
-  return new Promise((resolve, reject) => {
-    const child = spawnPnpm(args, { cwd, stdio: 'inherit' });
-    child.on('error', reject);
-    child.on('exit', (code) => {
-      if (code === 0) resolve();
-      else reject(new Error(`pnpm ${args.join(' ')} gagal (kode ${code})`));
-    });
-  });
-}
 
 /** Jalankan proses jangka panjang dengan awalan log [api]/[web]. */
 function runService(label, args) {
@@ -133,25 +109,7 @@ for (const port of [API_PORT, WEB_PORT]) {
   }
 }
 
-/** Client Prisma yang sudah tergenerate; dipakai untuk melewati generate ulang. */
-function generatedClientFile() {
-  try {
-    const require = createRequire(resolve('api', 'package.json'));
-    const entry = require.resolve('@prisma/client');
-    return join(dirname(entry), '..', '.prisma', 'client', 'index.js');
-  } catch {
-    return null;
-  }
-}
-
-const schemaFile = join('api', 'prisma', 'schema.prisma');
-const clientFile = generatedClientFile();
-const clientOutdated =
-  !clientFile ||
-  !existsSync(clientFile) ||
-  statSync(schemaFile).mtimeMs > statSync(clientFile).mtimeMs;
-
-if (clientOutdated) {
+if (isPrismaClientOutdated()) {
   console.log('[mulai] prisma generate');
   await runPnpm(['exec', 'prisma', 'generate'], { cwd: 'api' });
 } else {

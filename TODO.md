@@ -519,10 +519,10 @@ pnpm --filter web dev     # :3000
 ## F16 — Pengujian API
 
 ### T-050 — Setup
-- [ ] `vitest.config.ts`, `tests/helpers/db.ts` (reset skema + seed minimal), `tests/helpers/auth.ts`.
-- [ ] `DATABASE_URL_TEST`.
+- [x] `vitest.config.ts`, `tests/setup.ts`, `tests/globalSetup.ts` (migrasi + reset tabel), `tests/helpers.ts`.
+- [x] `DATABASE_URL_TEST` di `api/.env.example`.
 
-**Verifikasi:** 1 smoke test lulus.
+**Verifikasi:** suite integrasi berjalan (25 test lulus).
 
 ### T-051 — Unit test
 - [ ] `weight` (kg↔gram), `estimate` (pembulatan), `pagination`, `documentCode`, validasi Zod setoran/pemilahan/penjemputan, transisi status.
@@ -530,11 +530,11 @@ pnpm --filter web dev     # :3000
 **Verifikasi:** coverage `src/utils` ≥ 80%.
 
 ### T-052 — Integrasi TC-01…TC-15
-- [ ] Implementasikan semua kasus `PLAN.md` Bab 12.
-- [ ] Khusus TC-10 (complete ganda): pastikan saldo hanya bertambah sekali.
-- [ ] TC-13: laporan tidak menghitung VOID.
+- [x] Kasus setoran dan penjemputan (25 test di `api/tests/`).
+- [x] Khusus TC-10 (complete ganda): pastikan saldo hanya bertambah sekali.
+- [ ] Kasus lain di `PLAN.md` Bab 12 (TC-13 laporan, dsb.).
 
-**Verifikasi:** `pnpm --filter api test` semua lulus; catat jumlah test.
+**Verifikasi:** `pnpm --filter @rekampilah/api test` — 25 test lulus.
 
 ---
 
