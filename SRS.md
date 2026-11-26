@@ -7,7 +7,7 @@
 | Versi dokumen | 1.0 |
 | Tanggal | 25 November 2026 |
 | Lingkup | Bank sampah digital berbasis berat + manajemen sampah RW |
-| Sumber acuan | `PLAN.md`, `GUIDE.md`, `brainstorm.md`, kode di `api/` dan `web/` |
+| Sumber acuan | `PLAN.md`, `GUIDE.md`, kode di `api/` dan `web/` |
 
 > Dokumen ini sengaja ringkas ("seadanya") tetapi tetap dapat dilacak: setiap kebutuhan punya ID, aktor, dan status implementasi.
 

@@ -6,7 +6,6 @@ Warga menyetor sampah, petugas menimbang, berat masuk saldo. Rupiah hanya **esti
 - Rencana teknis: `PLAN.md`
 - Rencana kerja: `TODO.md`
 - Panduan pengguna: `GUIDE.md`
-- Alasan bentuk produk: `brainstorm.md`
 
 ## Stack
 
@@ -109,7 +108,7 @@ scripts/dev-db.mjs          # PostgreSQL lokal
 
 ## Belum dikerjakan
 
-- `docs/openapi.yaml` (40 endpoint) dan Swagger UI.
+- Spesifikasi OpenAPI lengkap 40 endpoint (saat ini `docs/openapi.yaml` memuat 2 endpoint contoh) dan Swagger UI.
 - Halaman admin untuk pengguna & master jenis sampah (API-nya sudah ada).
 - Suite test otomatis Vitest + Supertest (15 kasus di `PLAN.md`).
 - Dockerfile & `docker-compose.yml`, unggah bukti kegiatan.

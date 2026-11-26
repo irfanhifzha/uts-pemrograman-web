@@ -1,0 +1,458 @@
+openapi: 3.1.0
+info:
+  title: Rekam Pilah API
+  version: 1.0.0
+  description: |
+    Kontrak REST API Rekam Pilah (bank sampah digital berbasis berat).
+    Base URL `/api/v1`. Sukses berupa `{ data }` atau `{ data, meta }`;
+    galat berupa `{ error: { code, message, details? } }`.
+    Berat dikirim sebagai number gram beserta string `weightKg` dua desimal.
+servers:
+  - url: /api/v1
+    description: Same-origin melalui rewrite Next.js ke Express API
+tags:
+  - name: Auth
+    description: Registrasi, login, refresh, logout
+  - name: Setoran
+    description: Pencatatan setoran dan saldo berat
+
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Daftar akun nasabah
+      operationId: registerNasabah
+      description: |
+        Membuat akun `NASABAH`, nomor anggota `BS-YYYY-NNNN`, dan akun saldo
+        0 gram, lalu memasang cookie `access_token` dan `refresh_token`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Akun dibuat dan sesi terpasang.
+          headers:
+            Set-Cookie:
+              description: >-
+                `access_token` (httpOnly, SameSite=Lax, Path=/, 15 menit) dan
+                `refresh_token` (httpOnly, SameSite=Lax, Path=/api/v1/auth, 7 hari).
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/RegisterResponse'
+              example:
+                data:
+                  user:
+                    id: clx1nasabah
+                    name: Siti Aminah
+                    email: siti@example.id
+                    role: NASABAH
+                    status: ACTIVE
+                    memberCode: BS-2026-0003
+                    phone: "081234567890"
+                    address: Jl. Melati No. 12
+                    rt: "03"
+                    rw: "07"
+                    createdAt: "2026-11-25T02:00:00.000Z"
+                  balanceGram: 0
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '409':
+          description: Email sudah terdaftar.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: CONFLICT
+                  message: Email sudah terdaftar
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /deposits:
+    post:
+      tags: [Setoran]
+      summary: Catat setoran sampah
+      operationId: createDeposit
+      description: |
+        Mencatat setoran untuk satu nasabah. Setiap item memakai harga acuan
+        dengan `effective_from <= depositedAt`; harga disalin sebagai snapshot.
+        Dalam satu transaksi: simpan deposit + item, tambah `balance_gram`, dan
+        tulis satu baris `balance_ledger` bertipe `CREDIT`.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDepositRequest'
+            example:
+              nasabahId: clx1nasabah
+              depositedAt: "2026-11-25T09:30:00.000Z"
+              items:
+                - wasteTypeId: clxpet
+                  weightKg: 2.5
+                - wasteTypeId: clxkardus
+                  weightKg: 1.2
+      responses:
+        '201':
+          description: Setoran tersimpan dan saldo bertambah.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/DepositResponse'
+              example:
+                data:
+                  id: clxdep1
+                  code: DEP-20261125-0007
+                  nasabah:
+                    id: clx1nasabah
+                    name: Siti Aminah
+                    memberCode: BS-2026-0003
+                  officer:
+                    id: clxpetugas1
+                    name: Budi
+                  depositedAt: "2026-11-25T09:30:00.000Z"
+                  totalWeightGram: 3700
+                  totalWeightKg: "3.70"
+                  estimatedValue: 14250
+                  status: CONFIRMED
+                  items:
+                    - wasteTypeId: clxpet
+                      name: Botol PET
+                      weightGram: 2500
+                      weightKg: "2.50"
+                      unitPricePerKg: 4500
+                      estimatedSubtotal: 11250
+                    - wasteTypeId: clxkardus
+                      name: Kardus
+                      weightGram: 1200
+                      weightKg: "1.20"
+                      unitPricePerKg: 2500
+                      estimatedSubtotal: 3000
+                  balanceAfterGram: 3700
+                  balanceAfterKg: "3.70"
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: access_token
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    ValidationError:
+      description: Body atau query tidak lolos validasi Zod.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: VALIDATION_ERROR
+              message: Data tidak valid
+              details:
+                - path: password
+                  message: Kata sandi minimal 8 karakter
+    Unauthorized:
+      description: Token tidak ada, tidak valid, atau kedaluwarsa.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: UNAUTHORIZED
+              message: Sesi tidak ditemukan
+    Forbidden:
+      description: Peran tidak mencukupi atau kepemilikan ditolak.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: FORBIDDEN
+              message: Anda tidak memiliki akses
+    NotFound:
+      description: Resource tidak ditemukan (termasuk data milik pengguna lain).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: NOT_FOUND
+              message: Nasabah tidak ditemukan
+    Conflict:
+      description: Duplikat atau konflik state.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: CONFLICT
+              message: Data sudah ada
+    BusinessRule:
+      description: Pelanggaran aturan bisnis (mis. harga acuan tidak tersedia).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: BUSINESS_RULE
+              message: Harga acuan untuk jenis sampah ini belum tersedia
+    TooManyRequests:
+      description: Batas percobaan terlampaui.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: TOO_MANY_REQUESTS
+              message: Terlalu banyak percobaan, coba lagi nanti
+
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum:
+                - VALIDATION_ERROR
+                - UNAUTHORIZED
+                - FORBIDDEN
+                - NOT_FOUND
+                - CONFLICT
+                - BUSINESS_RULE
+                - TOO_MANY_REQUESTS
+                - INTERNAL_ERROR
+            message:
+              type: string
+            details:
+              type: array
+              items:
+                type: object
+                properties:
+                  path:
+                    type: string
+                  message:
+                    type: string
+
+    RegisterRequest:
+      type: object
+      required: [name, email, password]
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+          description: Wajib mengandung huruf dan angka.
+        phone:
+          type: string
+          pattern: '^(\+62|62|0)8[0-9]{7,12}$'
+        address:
+          type: string
+          maxLength: 200
+        rt:
+          type: string
+          maxLength: 3
+        rw:
+          type: string
+          maxLength: 3
+
+    RegisterResponse:
+      type: object
+      required: [user, balanceGram]
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        balanceGram:
+          type: integer
+          minimum: 0
+
+    User:
+      type: object
+      required: [id, name, email, role, status]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [ADMIN, PETUGAS, NASABAH]
+        status:
+          type: string
+          enum: [ACTIVE, INACTIVE]
+        memberCode:
+          type: [string, 'null']
+        phone:
+          type: [string, 'null']
+        address:
+          type: [string, 'null']
+        rt:
+          type: [string, 'null']
+        rw:
+          type: [string, 'null']
+        createdAt:
+          type: string
+          format: date-time
+
+    DepositItemRequest:
+      type: object
+      required: [wasteTypeId, weightKg]
+      properties:
+        wasteTypeId:
+          type: string
+          description: CUID jenis sampah.
+        weightKg:
+          type: number
+          minimum: 0.1
+          maximum: 500
+
+    CreateDepositRequest:
+      type: object
+      required: [nasabahId, items]
+      properties:
+        nasabahId:
+          type: string
+          description: CUID pengguna berperan NASABAH.
+        depositedAt:
+          type: string
+          format: date-time
+          description: Default waktu server bila tidak dikirim.
+        items:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/DepositItemRequest'
+
+    DepositResponse:
+      type: object
+      required:
+        - id
+        - code
+        - totalWeightGram
+        - totalWeightKg
+        - estimatedValue
+        - status
+        - items
+        - balanceAfterGram
+        - balanceAfterKg
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+          pattern: '^DEP-\d{8}-\d{4}$'
+        nasabah:
+          type: object
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            memberCode:
+              type: [string, 'null']
+        officer:
+          type: object
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+        depositedAt:
+          type: string
+          format: date-time
+        totalWeightGram:
+          type: integer
+        totalWeightKg:
+          type: string
+        estimatedValue:
+          type: integer
+        status:
+          type: string
+          enum: [CONFIRMED, VOID]
+        voidReason:
+          type: [string, 'null']
+        voidedAt:
+          type: [string, 'null']
+          format: date-time
+        items:
+          type: array
+          items:
+            type: object
+            required:
+              - wasteTypeId
+              - weightGram
+              - weightKg
+              - unitPricePerKg
+              - estimatedSubtotal
+            properties:
+              wasteTypeId:
+                type: string
+              name:
+                type: string
+              code:
+                type: string
+              weightGram:
+                type: integer
+              weightKg:
+                type: string
+              unitPricePerKg:
+                type: integer
+              estimatedSubtotal:
+                type: integer
+        balanceAfterGram:
+          type: integer
+        balanceAfterKg:
+          type: string
