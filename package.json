@@ -8,12 +8,19 @@
   },
   "scripts": {
     "dev": "pnpm -r --parallel dev",
+    "start:all": "node scripts/start-all.mjs",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm -r lint",
     "test": "pnpm -r test",
+    "env:init": "node scripts/setup-env.mjs",
     "db:start": "node scripts/dev-db.mjs start",
-    "db:stop": "node scripts/dev-db.mjs stop"
+    "db:stop": "node scripts/dev-db.mjs stop",
+    "db:migrate": "pnpm --filter @rekampilah/api exec prisma migrate deploy",
+    "db:seed": "pnpm --filter @rekampilah/api exec prisma db seed",
+    "db:setup": "pnpm db:migrate && pnpm db:seed",
+    "db:reset": "pnpm --filter @rekampilah/api exec prisma migrate reset --force",
+    "db:studio": "pnpm --filter @rekampilah/api exec prisma studio"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

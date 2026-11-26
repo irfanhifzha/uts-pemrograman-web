@@ -1,0 +1,53 @@
+@startuml User-Flow-Manajemen-Sampah
+title Alur Pengguna — Manajemen Sampah & Laporan
+skinparam swimlane {
+  BorderColor #17864B
+  TitleBackgroundColor #EEFBF3
+}
+skinparam activity {
+  BackgroundColor #FFFFFF
+  BorderColor #17864B
+  DiamondBackgroundColor #FFF7E6
+  DiamondBorderColor #B7791F
+}
+
+|Petugas|
+start
+:Buka Data Rumah;
+if (Rumah sudah terdata?) then (belum)
+  :Tambah rumah\n(nama KK, anggota, alamat, RT/RW);
+  :Sistem cek unik (nama+RT+RW);
+else (sudah)
+endif
+
+:Buka Pemilahan;
+:Pilih periode (YYYY-MM) dan RT;
+:Daftar rumah + status terisi/belum;
+repeat
+  :Pilih rumah;
+  :Isi memilah (ya/tidak)
+  dan kg organik/anorganik/residu;
+  :Simpan (upsert per rumah+periode);
+repeat while (masih ada rumah?) is (ya)
+:Rekap RT diperbarui
+(total kg, rasio residu);
+
+:Catat kegiatan (opsional)
+(tanggal, kategori, volume, tautan bukti);
+
+|Admin|
+:Buka Laporan;
+:Pilih periode;
+:Lihat ringkasan setoran, saldo agregat,
+residu, dan rekap per RT;
+:Buka halaman publik;
+
+|Pengunjung|
+:Lihat statistik agregat
+tanpa login;
+note right
+  Hanya angka agregat.
+  Identitas warga tidak ditampilkan.
+end note
+stop
+@enduml

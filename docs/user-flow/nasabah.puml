@@ -1,0 +1,53 @@
+@startuml User-Flow-Nasabah
+title Alur Pengguna — Nasabah
+skinparam backgroundColor #FFFFFF
+skinparam activity {
+  BackgroundColor #EEFBF3
+  BorderColor #17864B
+  DiamondBackgroundColor #FFF7E6
+  DiamondBorderColor #B7791F
+}
+
+start
+:Buka aplikasi;
+if (Sudah punya akun?) then (belum)
+  :Isi form daftar\n(nama, email, kata sandi, alamat/RT/RW);
+  if (Data valid?) then (ya)
+    :Akun dibuat + nomor anggota BS-YYYY-NNNN;
+  else (tidak)
+    :Tampilkan galat per field;
+    stop
+  endif
+else (sudah)
+  :Masuk dengan email & kata sandi;
+  if (Kredensial benar dan akun aktif?) then (ya)
+  else (tidak)
+    :Pesan generik / akun nonaktif;
+    stop
+  endif
+endif
+
+:Buka dashboard;
+:Lihat saldo (kg) + estimasi rupiah;
+
+fork
+  :Lihat mutasi saldo & riwayat setoran;
+fork again
+  :Buka form penjemputan;
+  :Pilih tanggal, waktu, alamat;
+  if (Kurang dari 3 penjemputan aktif?) then (ya)
+    :Kirim pengajuan (PENDING);
+    :Pantau status;
+    if (Status PENDING atau APPROVED?) then (ya)
+      :Dapat membatalkan (CANCELED);
+    else (tidak)
+      :Menunggu petugas menimbang;
+      :Status COMPLETED → saldo bertambah;
+    endif
+  else (tidak)
+    :Tolak 409\nselesaikan/batalkan yang aktif;
+  endif
+end fork
+
+stop
+@enduml

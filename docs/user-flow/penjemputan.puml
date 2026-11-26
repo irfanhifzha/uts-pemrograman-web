@@ -1,0 +1,41 @@
+@startuml User-Flow-Penjemputan
+title Alur Pengguna — Penjemputan (lintas peran)
+skinparam swimlane {
+  BorderColor #17864B
+  TitleBackgroundColor #EEFBF3
+}
+skinparam activity {
+  BackgroundColor #FFFFFF
+  BorderColor #17864B
+  DiamondBackgroundColor #FFF7E6
+  DiamondBorderColor #B7791F
+}
+
+|Nasabah|
+start
+:Ajukan penjemputan\n(tanggal, waktu, alamat, catatan);
+:Status PENDING;
+
+|Petugas|
+:Periksa alamat & jadwal;
+if (Pengajuan dapat dilayani?) then (ya)
+  :Setujui + jadwal petugas;
+  |Nasabah|
+  :Status APPROVED;
+  :Dapat membatalkan selama APPROVED;
+  |Petugas|
+  :Datang ke rumah, timbang sampah;
+  :Input jenis & berat hasil timbangan;
+  :Selesaikan penjemputan;
+  :Sistem membuat setoran otomatis;
+  :Saldo nasabah bertambah;
+  |Nasabah|
+  :Lihat setoran baru & saldo terbaru;
+  stop
+else (tidak)
+  :Tolak dengan alasan;
+  |Nasabah|
+  :Status REJECTED;
+  stop
+endif
+@enduml

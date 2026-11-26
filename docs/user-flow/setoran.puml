@@ -1,0 +1,43 @@
+@startuml User-Flow-Setoran
+title Alur Pengguna — Petugas Mencatat Setoran
+skinparam activity {
+  BackgroundColor #EEFBF3
+  BorderColor #17864B
+  DiamondBackgroundColor #FFF7E6
+  DiamondBorderColor #B7791F
+}
+
+start
+:Masuk sebagai petugas;
+:Buka Setoran → Catat Setoran;
+:Cari nasabah (nama / nomor anggota);
+if (Nasabah ditemukan & aktif?) then (ya)
+  :Pilih jenis sampah;
+  :Isi berat (kg);
+  if (Berat 0,1–500 kg dan jenis tidak duplikat?) then (ya)
+    :Sistem ambil harga acuan\n(tanggal berlaku ≤ hari ini);
+    if (Harga acuan tersedia?) then (ya)
+      :Hitung estimasi rupiah per item;
+      repeat
+        :Tambah jenis lain?;
+      repeat while (masih ada) is (ya)
+      :Konfirmasi total berat & estimasi;
+      :Simpan setoran;
+      :Transaksi: simpan setoran + item
+      (snapshot harga) + saldo gram + ledger;
+      :Tampilkan kode DEP-YYYYMMDD-NNNN
+      dan saldo baru nasabah;
+      stop
+    else (tidak)
+      :Tolak 422 "harga belum tersedia";
+      stop
+    endif
+  else (tidak)
+    :Tolak validasi 400;
+    stop
+  endif
+else (tidak)
+  :Tampilkan "nasabah tidak ditemukan\natau tidak aktif";
+  stop
+endif
+@enduml

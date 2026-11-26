@@ -222,8 +222,9 @@ tersedia" (422), "Ada jenis sampah yang tidak tersedia atau sudah nonaktif"
 
 ### C.8 User flow end-to-end (proses inti)
 
-Diagram sumber ada di `docs/user-flow.puml` (alur nasabah, petugas setoran,
-penjemputan lintas peran, manajemen sampah). Ringkasan alur inti:
+Diagram sumber ada di folder `docs/user-flow/`, satu file per alur:
+`nasabah.puml`, `setoran.puml`, `penjemputan.puml`, dan
+`manajemen-sampah.puml`. Ringkasan alur inti:
 
 ```mermaid
 flowchart TD
