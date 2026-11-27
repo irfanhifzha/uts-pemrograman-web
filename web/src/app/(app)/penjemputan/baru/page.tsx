@@ -17,30 +17,35 @@ export default function PenjemputanBaruPage() {
     note: '',
     estimatedWeightKg: '',
   });
+  const [role, setRole] = useState<string | null>(null);
   const [activeCount, setActiveCount] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     api
-      .get<{ data: { address?: string; rt?: string; rw?: string } }>('/auth/me')
+      .get<{ data: { role?: string; address?: string; rt?: string; rw?: string } }>('/auth/me')
       .then((body) => {
+        setRole(body?.data?.role ?? null);
         if (body?.data?.address) {
           setForm((prev) => ({
             ...prev,
             address: `${body.data.address}${body.data.rt ? `, RT ${body.data.rt}` : ''}${body.data.rw ? ` RW ${body.data.rw}` : ''}`,
           }));
         }
-      })
-      .catch(() => undefined);
 
-    api
-      .get<{ data: { status: string }[] }>('/pickups?limit=50')
-      .then((body) => {
-        const count = (body.data ?? []).filter(
-          (row) => row.status === 'PENDING' || row.status === 'APPROVED',
-        ).length;
-        setActiveCount(count);
+        // Batas pengajuan hanya berlaku untuk nasabah; staf melihat semua penjemputan.
+        if (body?.data?.role === 'NASABAH') {
+          api
+            .get<{ data: { status: string }[] }>('/pickups?limit=50')
+            .then((list) => {
+              const count = (list.data ?? []).filter(
+                (row) => row.status === 'PENDING' || row.status === 'APPROVED',
+              ).length;
+              setActiveCount(count);
+            })
+            .catch(() => undefined);
+        }
       })
       .catch(() => undefined);
   }, []);
@@ -80,7 +85,7 @@ export default function PenjemputanBaruPage() {
     <div className="space-y-5">
       <h1 className="text-2xl font-bold">Ajukan Penjemputan</h1>
 
-      {activeCount !== null && (
+      {role === 'NASABAH' && activeCount !== null && (
         <div
           className={`rounded-xl p-4 ${limitReached ? 'bg-amber-50 text-amber-900' : 'bg-slate-100 text-slate-700'}`}
         >
