@@ -553,7 +553,7 @@ pnpm --filter web dev     # :3000
 - [x] `docker-compose.yml` sesuai `PLAN.md` Bab 13.2 + `migrate deploy` saat start.
 - [x] `.dockerignore`, volume unggah.
 
-**Verifikasi:** file dibuat; runtime `docker compose up -d --build` belum dijalankan karena Docker CLI tidak tersedia di lingkungan ini.
+**Verifikasi:** file dibuat. **2026-11-27:** percobaan `docker compose up` gagal karena `docker: command not found`; Docker Desktop tidak ada di `C:/Program Files/Docker`, Podman/nerdctl tidak terpasang, dan komponen WSL belum diinstal (`WSL_E_WSL_OPTIONAL_COMPONENT_REQUIRED`). Runtime belum terverifikasi di host ini.
 
 ---
 
@@ -574,7 +574,7 @@ pnpm --filter web dev     # :3000
 3. Login `petugas1` → buka detail `PU-20261127-0004` → Setujui → Selesaikan (timbang) 2,00 kg Botol PET. Hasil: “Penjemputan selesai! Setoran DEP-20261127-0007 (2.00 kg) tercatat.”, badge Selesai.
 4. Login `nasabah1` → `/saldo` menjadi 35,3 kg (naik tepat 2,0 kg).
 
-Temuan minor (tidak diperbaiki, di luar lingkup): halaman `/penjemputan/baru` menghitung *semua* penjemputan aktif ketika dibuka petugas/admin (contoh tampil “5 dari maksimal 3”), padahal batas 3 ditegakkan per nasabah di server. Halaman ini tidak tertaut di navigasi staf. Rate limit login (5/15 menit per IP+email) sempat memblokir pengujian berulang — perilaku sesuai desain, bukan bug.
+Temuan minor yang sudah diperbaiki: halaman `/penjemputan/baru` menghitung *semua* penjemputan aktif ketika dibuka petugas/admin (contoh tampil “5 dari maksimal 3”), padahal batas 3 ditegakkan per nasabah di server. Kini hitungan hanya diambil dan ditampilkan untuk peran `NASABAH`; diverifikasi ulang di browser: petugas tidak melihat banner, nasabah melihat “Pengajuan aktif Anda: 1 dari maksimal 3 penjemputan.” Rate limit login (5/15 menit per IP+email) sempat memblokir pengujian berulang — perilaku sesuai desain, bukan bug.
 
 ### T-056 — Dokumentasi
 - [x] `README.md`: setup, migrasi, seed, akun demo, alur demo 5 langkah, tautan OpenAPI.
@@ -618,7 +618,7 @@ Temuan minor (tidak diperbaiki, di luar lingkup): halaman `/penjemputan/baru` me
 
 | Task | Blocker | Tindakan |
 |---|---|---|
-| | | |
+| T-054 | Docker CLI tidak tersedia: `docker: command not found`; Docker Desktop/Podman/nerdctl tidak terpasang dan komponen WSL belum diinstal. | Jalankan `docker compose up -d --build` di mesin dengan Docker Desktop, lalu cek `/api/v1/health`, `/login`, dan catat hasilnya di T-054. |
 
 ---
 
