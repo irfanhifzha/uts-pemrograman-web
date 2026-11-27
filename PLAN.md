@@ -893,7 +893,7 @@ export const upsertSortingSchema = z.object({
 
 - Angka saldo ≥40px; satuan "kg" selalu ditulis.
 - Tombol ≥48px, selalu berteks.
-- Maksimal 4 menu untuk nasabah: Beranda, Saldo, Setoran, Penjemputan.
+- Maksimal 4 menu transaksi untuk nasabah: Beranda, Saldo, Setoran, Penjemputan; katalog jenis sampah tersedia baca-saja.
 - Konfirmasi berupa kalimat lengkap sebelum menyimpan.
 - Hasil dapat dibagikan sebagai teks WA.
 

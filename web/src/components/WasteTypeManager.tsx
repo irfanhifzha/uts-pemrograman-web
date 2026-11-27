@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { WASTE_CATEGORIES } from '@rekampilah/shared';
 import { api, ApiClientError } from '@/lib/api';
@@ -25,7 +26,13 @@ interface PriceHistoryRow {
 
 const today = new Date().toISOString().slice(0, 10);
 
-export function WasteTypeManager({ types }: { types: WasteTypeRow[] }) {
+export function WasteTypeManager({
+  types,
+  canManage,
+}: {
+  types: WasteTypeRow[];
+  canManage: boolean;
+}) {
   const router = useRouter();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState({
@@ -134,15 +141,18 @@ export function WasteTypeManager({ types }: { types: WasteTypeRow[] }) {
       {error && <p className="rounded-xl bg-red-50 p-4 text-red-700">{error}</p>}
       {success && <p className="rounded-xl bg-green-50 p-4 text-green-800">{success}</p>}
 
-      <form onSubmit={saveType} className="card space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold">{editingId ? 'Ubah jenis sampah' : 'Tambah jenis sampah'}</h2>
-          {editingId && (
-            <Button variant="secondary" onClick={resetForm}>
-              Batal
-            </Button>
-          )}
-        </div>
+      {canManage && (
+        <form onSubmit={saveType} className="card space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-bold">
+              {editingId ? 'Ubah jenis sampah' : 'Tambah jenis sampah'}
+            </h2>
+            {editingId && (
+              <Button variant="secondary" onClick={resetForm}>
+                Batal
+              </Button>
+            )}
+          </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <Input
@@ -178,10 +188,11 @@ export function WasteTypeManager({ types }: { types: WasteTypeRow[] }) {
           />
         </div>
 
-        <Button type="submit" disabled={busy}>
-          {busy ? 'Menyimpan...' : editingId ? 'Simpan Perubahan' : 'Tambah Jenis'}
-        </Button>
-      </form>
+          <Button type="submit" disabled={busy}>
+            {busy ? 'Menyimpan...' : editingId ? 'Simpan Perubahan' : 'Tambah Jenis'}
+          </Button>
+        </form>
+      )}
 
       <Card>
         <h2 className="mb-3 text-xl font-bold">Daftar jenis sampah</h2>
@@ -194,14 +205,18 @@ export function WasteTypeManager({ types }: { types: WasteTypeRow[] }) {
                 <th>Kategori</th>
                 <th>Harga aktif</th>
                 <th>Status</th>
-                <th>Aksi</th>
+                {canManage && <th>Aksi</th>}
               </tr>
             </thead>
             <tbody>
               {types.map((row) => (
                 <tr key={row.id}>
                   <td className="font-mono text-sm">{row.code}</td>
-                  <td className="font-semibold">{row.name}</td>
+                  <td className="font-semibold">
+                    <Link href={`/jenis-sampah/${row.id}`} className="text-brand-700 underline">
+                      {row.name}
+                    </Link>
+                  </td>
                   <td>{row.category}</td>
                   <td>
                     {row.activePrice ? (
@@ -221,32 +236,34 @@ export function WasteTypeManager({ types }: { types: WasteTypeRow[] }) {
                       label={row.isActive ? 'Aktif' : 'Nonaktif'}
                     />
                   </td>
-                  <td>
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        variant="secondary"
-                        className="min-h-[40px] px-3 py-1 text-sm"
-                        onClick={() => openPrices(row)}
-                      >
-                        Harga
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        className="min-h-[40px] px-3 py-1 text-sm"
-                        onClick={() => startEdit(row)}
-                      >
-                        Ubah
-                      </Button>
-                      <Button
-                        variant={row.isActive ? 'danger' : 'secondary'}
-                        className="min-h-[40px] px-3 py-1 text-sm"
-                        disabled={busy}
-                        onClick={() => toggleActive(row)}
-                      >
-                        {row.isActive ? 'Nonaktifkan' : 'Aktifkan'}
-                      </Button>
-                    </div>
-                  </td>
+                  {canManage && (
+                    <td>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          variant="secondary"
+                          className="min-h-[40px] px-3 py-1 text-sm"
+                          onClick={() => openPrices(row)}
+                        >
+                          Harga
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          className="min-h-[40px] px-3 py-1 text-sm"
+                          onClick={() => startEdit(row)}
+                        >
+                          Ubah
+                        </Button>
+                        <Button
+                          variant={row.isActive ? 'danger' : 'secondary'}
+                          className="min-h-[40px] px-3 py-1 text-sm"
+                          disabled={busy}
+                          onClick={() => toggleActive(row)}
+                        >
+                          {row.isActive ? 'Nonaktifkan' : 'Aktifkan'}
+                        </Button>
+                      </div>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

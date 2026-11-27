@@ -62,11 +62,10 @@ memiliki satu aksi utama.
 | 6 | Detail setoran | `/setoran/[id]` | Pemilik, Petugas, Admin | rincian item, snapshot harga, tombol void |
 | 7 | Detail rumah + riwayat pemilahan | `/rumah/[id]` | Petugas, Admin | data KK, 6 catatan terakhir, tombol catat |
 
-> Layar 1–5 sudah diimplementasikan di `web/`; layar 6–7 baru berupa mockup
-> rancangan. API untuk setoran dan rumah sudah tersedia, tetapi halaman detail
-> di web belum dibuat, sehingga implementasi layar 6–7 masih menjadi pekerjaan
-> berikutnya. Yang dipenuhi checklist C adalah kelengkapan mockup, bukan
-> implementasi seluruh layar.
+> Layar 1–7 sudah diimplementasikan di `web/` (`/setoran/[id]` dan
+> `/rumah/[id]`). Mockup di bawah tetap dipertahankan sebagai rancangan acuan,
+> termasuk untuk layar master jenis sampah dan kegiatan yang tidak dicantumkan
+> pada tabel minimum ini.
 
 ### C.2 Layar 1 — Login / Registrasi
 

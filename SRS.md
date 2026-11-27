@@ -4,8 +4,8 @@
 | | |
 |---|---|
 | Nama produk | Rekam Pilah |
-| Versi dokumen | 1.0 |
-| Tanggal | 25 November 2026 |
+| Versi dokumen | 1.1 |
+| Tanggal | 27 November 2026 |
 | Lingkup | Bank sampah digital berbasis berat + manajemen sampah RW |
 | Sumber acuan | `PLAN.md`, `GUIDE.md`, kode di `api/` dan `web/` |
 
@@ -42,7 +42,7 @@ Aplikasi mencatat setoran sampah warga dalam **kilogram**, mengelola saldo berat
 1. `PLAN.md` — arsitektur, skema data, aturan bisnis.
 2. `GUIDE.md` — alur kerja pengguna.
 3. `TODO.md` — rencana kerja dan status.
-4. `docs/` — (OpenAPI belum dibuat).
+4. `docs/openapi.yaml` — kontrak OpenAPI 3.1 seluruh endpoint.
 
 ---
 
@@ -118,7 +118,7 @@ Format: **ID — nama** · Aktor · Prioritas (W wajib, S sebaiknya) · Status.
 
 | ID | Kebutuhan | Aktor | Pri | Status |
 |---|---|---|---|---|
-| FR-11 | Pengguna dapat melihat daftar jenis sampah dengan filter pencarian, kategori, status aktif, dan pagination | Semua | W | Selesai |
+| FR-11 | Pengguna dapat melihat daftar jenis sampah dengan filter pencarian, kategori, status aktif, dan pagination; perubahan data hanya untuk Admin | Semua | W | Selesai |
 | FR-12 | Admin dapat menambah jenis sampah (kode unik, nama unik, kategori) | Admin | W | Selesai |
 | FR-13 | Admin dapat mengubah jenis sampah dan menonaktifkannya (tanpa menghapus riwayat) | Admin | W | Selesai |
 | FR-14 | Admin dapat menambah harga acuan per kg dengan tanggal berlaku; satu tanggal hanya satu harga per jenis | Admin | W | Selesai |
@@ -209,10 +209,15 @@ Format: **ID — nama** · Aktor · Prioritas (W wajib, S sebaiknya) · Status.
 | `/login`, `/register` | Publik | Form masuk/daftar |
 | `/dashboard` | Semua | Ringkasan sesuai peran |
 | `/saldo` | Semua | Saldo kg, estimasi nilai, mutasi |
-| `/setoran`, `/setoran/baru` | Semua / Petugas & Admin | Daftar dan form catat setoran |
-| `/penjemputan`, `/penjemputan/baru` | Semua / Nasabah | Daftar, aksi, form pengajuan |
-| `/rumah` | Petugas & Admin | Data rumah + rekap bulan ini |
+| `/setoran`, `/setoran/[id]` | Semua | Daftar dan detail setoran + void |
+| `/setoran/baru` | Petugas & Admin | Form catat setoran |
+| `/penjemputan`, `/penjemputan/[id]` | Semua | Daftar, detail, dan aksi sesuai peran |
+| `/penjemputan/baru` | Nasabah | Form pengajuan |
+| `/rumah`, `/rumah/[id]` | Petugas & Admin | Data rumah, detail + riwayat pemilahan |
 | `/pemilahan` | Petugas & Admin | Rekap RT + form catatan bulanan |
+| `/kegiatan` | Petugas & Admin | Daftar, filter, form catat/ubah kegiatan, tautan bukti |
+| `/jenis-sampah`, `/jenis-sampah/[id]` | Semua (kelola: Admin) | Daftar + filter, detail harga aktif & riwayat harga |
+| `/pengguna` | Admin | Kelola status akun |
 | `/laporan` | Admin | Ringkasan, residu, berat per jenis |
 | `/publik` | Publik | Statistik agregat |
 
@@ -270,11 +275,11 @@ Semua mutasi saldo dijalankan dalam transaksi dengan `SELECT ... FOR UPDATE` pad
 
 | Modul | Kebutuhan | Endpoint | Halaman |
 |---|---|---|---|
-| Auth | FR-01…FR-10 | `/auth/*`, `/users` | `/login`, `/register`, `/dashboard` |
-| Master | FR-11…FR-15 | `/waste-types`, `/waste-types/:id/prices` | (belum ada UI admin) |
-| Setoran | FR-16…FR-24 | `/deposits`, `/me/*` | `/setoran`, `/setoran/baru`, `/saldo` |
-| Penjemputan | FR-25…FR-31 | `/pickups/*` | `/penjemputan`, `/penjemputan/baru` |
-| Manajemen sampah | FR-32…FR-39 | `/households`, `/sorting-records`, `/activities` | `/rumah`, `/pemilahan` |
+| Auth | FR-01…FR-10 | `/auth/*`, `/users` | `/login`, `/register`, `/dashboard`, `/pengguna` |
+| Master | FR-11…FR-15 | `/waste-types`, `/waste-types/:id/prices` | `/jenis-sampah`, `/jenis-sampah/[id]` |
+| Setoran | FR-16…FR-24 | `/deposits`, `/me/*` | `/setoran`, `/setoran/[id]`, `/setoran/baru`, `/saldo` |
+| Penjemputan | FR-25…FR-31 | `/pickups/*` | `/penjemputan`, `/penjemputan/[id]`, `/penjemputan/baru` |
+| Manajemen sampah | FR-32…FR-39 | `/households`, `/sorting-records`, `/activities` | `/rumah`, `/rumah/[id]`, `/pemilahan`, `/kegiatan` |
 | Laporan | FR-40…FR-45 | `/reports/*`, `/public/stats` | `/laporan`, `/publik` |
 
 ---
@@ -283,13 +288,12 @@ Semua mutasi saldo dijalankan dalam transaksi dengan `SELECT ... FOR UPDATE` pad
 
 | Kebutuhan | Kondisi |
 |---|---|
-| FR-11…FR-15 antarmuka admin | API selesai; halaman web belum dibuat |
-| FR-38 antarmuka kegiatan | API selesai; halaman web belum dibuat |
-| Unggah bukti kegiatan | Endpoint/berkas belum diimplementasikan |
-| OpenAPI & Swagger | Swagger UI tersedia di `/api/v1/docs` (non-produksi); `docs/openapi.yaml` baru memuat 2 endpoint contoh |
-| Pengujian otomatis | 25 test integrasi Vitest + Supertest untuk setoran dan penjemputan; unit test util & modul lain belum ada |
-| Docker/compose | Belum ada |
+| Unggah bukti kegiatan | FR-38 memakai tautan URL bukti; unggah berkas belum diimplementasikan (di luar lingkup saat ini) |
+| OpenAPI & Swagger | Swagger UI tersedia di `/api/v1/docs` (non-produksi); `docs/openapi.yaml` memuat 43 operasi pada 33 path |
+| Pengujian otomatis | 40 test Vitest + Supertest (4 suite) lulus: 25 integrasi setoran/penjemputan, 8 auth & modul lain, 7 unit util; cakupan UI belum ada |
+| Docker/compose | Dockerfile api/web dan `docker-compose.yml` tersedia; `docker compose up` belum dijalankan di host ini (Docker CLI tidak tersedia) |
 | NFR-01…NFR-03, NFR-13, NFR-14 | Belum diukur/diuji |
+| FR-12…FR-14 unggah/hapus | Master jenis sampah memakai nonaktifkan (soft delete); penghapusan permanen tidak disediakan |
 
 ---
 

@@ -14,7 +14,7 @@ const NAV: NavItem[] = [
   { href: '/rumah', label: 'Rumah', roles: ['ADMIN', 'PETUGAS'] },
   { href: '/pemilahan', label: 'Pemilahan', roles: ['ADMIN', 'PETUGAS'] },
   { href: '/kegiatan', label: 'Kegiatan', roles: ['ADMIN', 'PETUGAS'] },
-  { href: '/jenis-sampah', label: 'Jenis Sampah', roles: ['ADMIN'] },
+  { href: '/jenis-sampah', label: 'Jenis Sampah', roles: ['ADMIN', 'PETUGAS', 'NASABAH'] },
   { href: '/pengguna', label: 'Pengguna', roles: ['ADMIN'] },
   { href: '/laporan', label: 'Laporan', roles: ['ADMIN'] },
 ];
