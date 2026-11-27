@@ -58,6 +58,6 @@
 
 ## Cek Konsistensi Akhir
 - [x] Setiap FR muncul di tabel ketertelusuran
-- [ ] Setiap endpoint ada di matriks akses
+- [x] Setiap endpoint ada di matriks akses (`PLAN.md` 3.1 mencakup auth, `/me`, users, waste-types/prices, deposits, pickups, households, sorting-records, activities, reports, public/stats, health; 43 operasi = 43 deklarasi rute, laporan dikoreksi menjadi Admin sesuai kode dan `SRS.md`)
 - [x] Setiap tabel di ERD = kamus data = Prisma
-- [ ] Istilah dan nama resource konsisten di seluruh dokumen
+- [x] Istilah dan nama resource konsisten di seluruh dokumen (istilah Indonesia untuk domain: setoran, penjemputan, pemilahan, rumah tangga, jenis sampah, harga acuan, kegiatan, laporan; istilah Inggris hanya untuk nama model/field Prisma dan path API)

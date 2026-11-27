@@ -63,16 +63,19 @@ Tambahan konteks: modul pemilahan & log kegiatan memenuhi kebutuhan pelaporan KK
 
 | Resource | NASABAH | PETUGAS | ADMIN |
 |---|---|---|---|
-| `users` (daftar/kelola) | — | — | penuh |
-| `users` (profil sendiri) | baca/ubah | baca/ubah | baca/ubah |
+| `auth` (`register`, `login`, `refresh`) | publik | publik | publik |
+| `auth` (`logout`, `me`) | milik sendiri | milik sendiri | milik sendiri |
+| `/me` (`balance`, `ledger`, `deposits`) | baca miliknya | baca miliknya | baca miliknya |
+| `users` (`GET /users`) | — | baca | baca |
+| `users` (`PATCH /users/:id/status`) | — | — | penuh |
 | `waste-types`, `waste-prices` | baca | baca | penuh |
 | `deposits` | baca miliknya | baca semua, buat, void sendiri ≤24 jam | penuh |
 | `pickups` | buat, baca miliknya, batalkan (PENDING/APPROVED) | baca semua, setujui, selesaikan | penuh |
 | `households` | — | baca, buat, ubah | penuh |
 | `sorting-records` | — | baca, buat/ubah | penuh |
 | `activities` | — | baca, buat miliknya, ubah miliknya | penuh |
-| `reports` | — | baca ringkas | penuh |
-| `public/stats` | publik | publik | publik |
+| `reports` (`summary`, `waste-types`, `areas`) | — | — | penuh |
+| `public/stats`, `health` | publik | publik | publik |
 
 ### 3.2 Aturan kepemilikan (ditegakkan di service layer)
 

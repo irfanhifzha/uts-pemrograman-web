@@ -560,13 +560,13 @@ pnpm --filter web dev     # :3000
 ## F18 — Verifikasi Akhir & Handoff
 
 ### T-055 — Uji alur manual
-- [ ] Petugas catat setoran → saldo nasabah naik.
-- [ ] Nasabah ajukan penjemputan → petugas approve → complete → saldo naik dan setoran baru muncul.
-- [ ] Admin nonaktifkan nasabah → login gagal.
-- [ ] Admin input pemilahan 2 rumah → rekap RT dan halaman publik berubah.
-- [ ] Negatif: akses data orang lain (404), petugas ubah harga (403), void melebihi saldo (422).
+- [x] Petugas catat setoran → saldo nasabah naik.
+- [x] Nasabah ajukan penjemputan → petugas approve → complete → saldo naik dan setoran baru muncul.
+- [x] Admin nonaktifkan nasabah → login gagal.
+- [x] Admin input pemilahan 2 rumah → rekap RT dan halaman publik berubah.
+- [x] Negatif: akses data orang lain (404), petugas ubah harga (403), void melebihi saldo (422).
 
-**Verifikasi:** catat hasil aktual di Bab 16.
+**Verifikasi:** `api/tests/flows.test.ts` (5 test) menelusuri alur di atas lewat HTTP API: setoran 3,70 kg → saldo 3.700 g; penjemputan PENDING → APPROVED → COMPLETED menambah 2,50 kg → saldo 6.200 g dan `/me/deposits` berisi 2 setoran; PATCH status INACTIVE membuat login 403 lalu ACTIVE mengembalikan login; 2 rumah RT 03/05 mengubah `/reports/areas` (total 10.000 g dan 2.000 g) serta `/public/stats` (2 rumah, 12.000 g) tanpa nama warga; petugas ditolak 403 pada POST harga, PATCH jenis, POST jenis; setoran nasabah lain → 404. Void melebihi saldo 422 sudah ada di `deposits.test.ts`. Hasil: `pnpm --filter @rekampilah/api test` → 45 test lulus (5 suite); `typecheck` dan `lint` bersih. Catatan: alur belum diklik manual di browser; verifikasi di level API.
 
 ### T-056 — Dokumentasi
 - [x] `README.md`: setup, migrasi, seed, akun demo, alur demo 5 langkah, tautan OpenAPI.
@@ -575,7 +575,7 @@ pnpm --filter web dev     # :3000
 **Verifikasi:** dari clone kosong sampai aplikasi jalan hanya dengan README.
 
 ### T-057 — Audit konsistensi
-- [x] 40 endpoint ada di kode dan `docs/openapi.yaml` (43 operasi pada 33 path, lint bersih).
+- [x] 43 operasi API ada di kode dan `docs/openapi.yaml` (43 operasi pada 33 path, lint bersih) serta seluruh resource tercakup `PLAN.md` 3.1 (laporan dikoreksi menjadi Admin).
 - [x] 12 tabel ada di ERD, skema, dan kamus data.
 - [x] Tidak ada kode yang menyimpan uang sebagai saldo.
 - [x] `pnpm -r typecheck`, `pnpm lint`, `pnpm --filter @rekampilah/api test` lulus.
@@ -601,6 +601,8 @@ pnpm --filter web dev     # :3000
 | 2026-11-26 | T-053 | `pnpm audit --prod` masih 5 high + 2 moderate (postcss, zod, dll.) | perlu upgrade dependency |
 | 2026-11-27 | FR-11…FR-15, FR-38 | `/jenis-sampah` diberi filter `q`/kategori/status + pagination untuk semua peran (kelola khusus admin), ditambah `/jenis-sampah/[id]` (harga aktif + riwayat). UI `/kegiatan` (FR-38) sudah ada dan diverifikasi terhadap skema Zod. SRS/PLAN/ketertelusuran disinkronkan. | melengkapi UI master & kegiatan |
 | 2026-11-27 | T-053, H | `pnpm audit --prod`: 3 high (zod, postcss) + 2 moderate (postcss); 40/40 test API, `web typecheck`, `web build` lulus. Matriks ketertelusuran 45 FR (termasuk H.1) dan 19 kasus uji (H.2) ditambahkan ke `04-lengkapan-dokumen.md`. | bukti checklist H; audit tetap terbuka |
+| 2026-11-27 | Checklist C | Matriks akses `PLAN.md` 3.1 disinkronkan dengan kode: tambah baris `auth`, `/me`, `health`, pisah `users` baca vs kelola, dan `reports` menjadi Admin (sebelumnya tertulis Petugas "baca ringkas" padahal rute memakai `authorize('ADMIN')` dan `SRS.md` 5.1 menyebut `/laporan` Admin). Audit istilah: domain memakai istilah Indonesia, Inggris hanya untuk model/field/path. | menutup dua poin cek konsistensi akhir |
+| 2026-11-27 | T-055 | Alur T-055 diverifikasi lewat test integrasi HTTP (`api/tests/flows.test.ts`, 5 test): setoran → saldo, penjemputan sampai COMPLETED, nonaktifkan akun, pemilahan 2 rumah (rekap RT + statistik publik), otorisasi harga dan data nasabah lain. Total 45 test lulus; browser belum diuji manual. | bukti T-055 tanpa mengandalkan klik manual |
 | 2026-11-26 | F0–F17 | ESLint (`eslint.config.mjs`), `.editorconfig`, `.prettierrc`, Dockerfiles (`api/Dockerfile`, `web/Dockerfile`), `docker-compose.yml`, `.dockerignore` ditambahkan; 40/40 test API, `pnpm -r typecheck`, `pnpm lint`, `web build`, dan Redocly OpenAPI lint lulus. `docker compose up` dan uji browser manual T-055 belum dijalankan (Docker CLI tidak terpasang di host). | kelengkapan akhir |
 
 ### 16.2 Blocker
@@ -614,7 +616,7 @@ pnpm --filter web dev     # :3000
 ## 17. Kriteria Selesai Proyek
 
 - [ ] Semua task F0–F18 `[x]` dengan bukti verifikasi.
-- [ ] 15 kasus uji API lulus.
+- [x] 15 kasus uji API lulus. (`pnpm --filter @rekampilah/api test` → 45 test, 5 suite, termasuk `flows.test.ts`)
 - [ ] Alur inti berjalan di UI: setor → saldo kg → penjemputan → selesai.
 - [ ] Data rumah & pemilahan tampil di laporan dan halaman publik.
 - [ ] Tidak ada saldo rupiah tersimpan; rupiah hanya estimasi.
