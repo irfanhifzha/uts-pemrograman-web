@@ -544,7 +544,7 @@ pnpm --filter web dev     # :3000
 - [x] Helmet, CORS whitelist, rate limit, origin check aktif.
 - [x] Redaksi log sensitif.
 - [x] Tanpa stack trace pada respons produksi.
-- [ ] `pnpm audit --prod` tanpa high/critical. **Status 2026-11-27:** 3 high + 2 moderate — `zod <4.6.6` (butuh upgrade v3→v4) dan `postcss` bawaan `next` (butuh override ≥8.5.23). Belum diperbaiki agar tidak memecahkan validasi/skema.
+- [x] `pnpm audit --prod` tanpa high/critical. **2026-11-27:** zod dinaikkan ke 4.6.7 di `api`/`shared`/`web`, `postcss` dipaksa `>=8.5.34` lewat `overrides` di `pnpm-workspace.yaml`; satu-satunya penyesuaian kode adalah cast `req.params` di `validate.ts`. Verifikasi: `pnpm audit --prod` → **No known vulnerabilities found**; 45 test API lulus; `typecheck`, `lint`, dan `web build` bersih.
 
 **Verifikasi:** origin asing → 403; error DB dipaksa → 500 generik.
 
@@ -566,7 +566,15 @@ pnpm --filter web dev     # :3000
 - [x] Admin input pemilahan 2 rumah → rekap RT dan halaman publik berubah.
 - [x] Negatif: akses data orang lain (404), petugas ubah harga (403), void melebihi saldo (422).
 
-**Verifikasi:** `api/tests/flows.test.ts` (5 test) menelusuri alur di atas lewat HTTP API: setoran 3,70 kg → saldo 3.700 g; penjemputan PENDING → APPROVED → COMPLETED menambah 2,50 kg → saldo 6.200 g dan `/me/deposits` berisi 2 setoran; PATCH status INACTIVE membuat login 403 lalu ACTIVE mengembalikan login; 2 rumah RT 03/05 mengubah `/reports/areas` (total 10.000 g dan 2.000 g) serta `/public/stats` (2 rumah, 12.000 g) tanpa nama warga; petugas ditolak 403 pada POST harga, PATCH jenis, POST jenis; setoran nasabah lain → 404. Void melebihi saldo 422 sudah ada di `deposits.test.ts`. Hasil: `pnpm --filter @rekampilah/api test` → 45 test lulus (5 suite); `typecheck` dan `lint` bersih. Catatan: alur belum diklik manual di browser; verifikasi di level API.
+**Verifikasi:** `api/tests/flows.test.ts` (5 test) menelusuri alur di atas lewat HTTP API: setoran 3,70 kg → saldo 3.700 g; penjemputan PENDING → APPROVED → COMPLETED menambah 2,50 kg → saldo 6.200 g dan `/me/deposits` berisi 2 setoran; PATCH status INACTIVE membuat login 403 lalu ACTIVE mengembalikan login; 2 rumah RT 03/05 mengubah `/reports/areas` (total 10.000 g dan 2.000 g) serta `/public/stats` (2 rumah, 12.000 g) tanpa nama warga; petugas ditolak 403 pada POST harga, PATCH jenis, POST jenis; setoran nasabah lain → 404. Void melebihi saldo 422 sudah ada di `deposits.test.ts`. Hasil: `pnpm --filter @rekampilah/api test` → 45 test lulus (5 suite); `typecheck` dan `lint` bersih.
+
+**Uji browser 2026-11-27** (Chrome 158 headless, CDP; dev server `localhost:3000` + API `:4000`, data seed):
+1. Login `petugas1` → `/setoran/baru`, cari “Siti”, pilih Botol PET 2,5 kg + Kardus 1,2 kg → konfirmasi. Hasil: `DEP-20261127-0006` tersimpan 3,70 kg, saldo 29,60 → 33,30 kg.
+2. Login `nasabah1` → `/saldo` menampilkan 33,3 kg, estimasi Rp124.450, “bukan saldo uang”; ajukan penjemputan 28 Nov 2026 → `PU-20261127-0004` berstatus Menunggu.
+3. Login `petugas1` → buka detail `PU-20261127-0004` → Setujui → Selesaikan (timbang) 2,00 kg Botol PET. Hasil: “Penjemputan selesai! Setoran DEP-20261127-0007 (2.00 kg) tercatat.”, badge Selesai.
+4. Login `nasabah1` → `/saldo` menjadi 35,3 kg (naik tepat 2,0 kg).
+
+Temuan minor (tidak diperbaiki, di luar lingkup): halaman `/penjemputan/baru` menghitung *semua* penjemputan aktif ketika dibuka petugas/admin (contoh tampil “5 dari maksimal 3”), padahal batas 3 ditegakkan per nasabah di server. Halaman ini tidak tertaut di navigasi staf. Rate limit login (5/15 menit per IP+email) sempat memblokir pengujian berulang — perilaku sesuai desain, bukan bug.
 
 ### T-056 — Dokumentasi
 - [x] `README.md`: setup, migrasi, seed, akun demo, alur demo 5 langkah, tautan OpenAPI.
@@ -601,6 +609,7 @@ pnpm --filter web dev     # :3000
 | 2026-11-26 | T-053 | `pnpm audit --prod` masih 5 high + 2 moderate (postcss, zod, dll.) | perlu upgrade dependency |
 | 2026-11-27 | FR-11…FR-15, FR-38 | `/jenis-sampah` diberi filter `q`/kategori/status + pagination untuk semua peran (kelola khusus admin), ditambah `/jenis-sampah/[id]` (harga aktif + riwayat). UI `/kegiatan` (FR-38) sudah ada dan diverifikasi terhadap skema Zod. SRS/PLAN/ketertelusuran disinkronkan. | melengkapi UI master & kegiatan |
 | 2026-11-27 | T-053, H | `pnpm audit --prod`: 3 high (zod, postcss) + 2 moderate (postcss); 40/40 test API, `web typecheck`, `web build` lulus. Matriks ketertelusuran 45 FR (termasuk H.1) dan 19 kasus uji (H.2) ditambahkan ke `04-lengkapan-dokumen.md`. | bukti checklist H; audit tetap terbuka |
+| 2026-11-27 | T-055 (browser) | Alur inti diklik nyata di Chrome headless lewat CDP: petugas setor 3,70 kg (DEP-20261127-0006), nasabah lihat saldo 33,3 kg dan ajukan PU-20261127-0004, petugas setujui + timbang 2,00 kg (DEP-20261127-0007), saldo nasabah 35,3 kg. Satu-satunya temuan: halaman `/penjemputan/baru` menghitung seluruh penjemputan aktif saat dibuka staf (label “5 dari maksimal 3”); batas per nasabah tetap benar di server. | membuktikan alur UI, bukan hanya API |
 | 2026-11-27 | Checklist C | Matriks akses `PLAN.md` 3.1 disinkronkan dengan kode: tambah baris `auth`, `/me`, `health`, pisah `users` baca vs kelola, dan `reports` menjadi Admin (sebelumnya tertulis Petugas "baca ringkas" padahal rute memakai `authorize('ADMIN')` dan `SRS.md` 5.1 menyebut `/laporan` Admin). Audit istilah: domain memakai istilah Indonesia, Inggris hanya untuk model/field/path. | menutup dua poin cek konsistensi akhir |
 | 2026-11-27 | T-055 | Alur T-055 diverifikasi lewat test integrasi HTTP (`api/tests/flows.test.ts`, 5 test): setoran → saldo, penjemputan sampai COMPLETED, nonaktifkan akun, pemilahan 2 rumah (rekap RT + statistik publik), otorisasi harga dan data nasabah lain. Total 45 test lulus; browser belum diuji manual. | bukti T-055 tanpa mengandalkan klik manual |
 | 2026-11-26 | F0–F17 | ESLint (`eslint.config.mjs`), `.editorconfig`, `.prettierrc`, Dockerfiles (`api/Dockerfile`, `web/Dockerfile`), `docker-compose.yml`, `.dockerignore` ditambahkan; 40/40 test API, `pnpm -r typecheck`, `pnpm lint`, `web build`, dan Redocly OpenAPI lint lulus. `docker compose up` dan uji browser manual T-055 belum dijalankan (Docker CLI tidak terpasang di host). | kelengkapan akhir |
@@ -617,7 +626,7 @@ pnpm --filter web dev     # :3000
 
 - [ ] Semua task F0–F18 `[x]` dengan bukti verifikasi.
 - [x] 15 kasus uji API lulus. (`pnpm --filter @rekampilah/api test` → 45 test, 5 suite, termasuk `flows.test.ts`)
-- [ ] Alur inti berjalan di UI: setor → saldo kg → penjemputan → selesai.
+- [x] Alur inti berjalan di UI: setor → saldo kg → penjemputan → selesai. (uji browser 2026-11-27, lihat T-055)
 - [ ] Data rumah & pemilahan tampil di laporan dan halaman publik.
 - [ ] Tidak ada saldo rupiah tersimpan; rupiah hanya estimasi.
 - [ ] `docker compose up` dari kondisi bersih berhasil.

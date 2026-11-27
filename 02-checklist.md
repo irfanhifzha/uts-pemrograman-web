@@ -1,9 +1,9 @@
 # Checklist Minimum per Bagian
 
 ## Sampul dan Format
-- [ ] Sampul: nama, NIM, nomor studi kasus, tautan Figma/Penpot/repo (akses dosen terbuka)
-- [ ] Daftar isi
-- [ ] Bagian A–H sesuai urutan soal
+- [ ] Sampul: nama, NIM, nomor studi kasus, tautan Figma/Penpot/repo (akses dosen terbuka) — kerangka sampul sudah ada di `UTS.md`; tinggal mengisi nama, NIM, dan tautan.
+- [x] Daftar isi (`UTS.md`, mencakup A–H beserta subbagian)
+- [x] Bagian A–H sesuai urutan soal (`UTS.md`: A → B → C → D → E → F → G → H)
 - [x] Asumsi tertulis
 - [ ] File bernama `UTS_PW_NIM_Nama.pdf`
 
@@ -54,7 +54,7 @@
 
 ## H. Ketertelusuran dan Uji
 - [x] Tabel FR → layar mockup → endpoint → tabel DB (`04-lengkapan-dokumen.md` H.1, 45 FR)
-- [x] **≥ 8 kasus uji API**, mencakup: sukses, validasi gagal, tanpa token, peran salah, data milik orang lain, data duplikat; semua dengan hasil diharapkan (`04-lengkapan-dokumen.md` H.2, 19 kasus; 40 test lulus)
+- [x] **≥ 8 kasus uji API**, mencakup: sukses, validasi gagal, tanpa token, peran salah, data milik orang lain, data duplikat; semua dengan hasil diharapkan (`04-lengkapan-dokumen.md` H.2 dan `UTS.md` H.2, 19 kasus; 45 test lulus)
 
 ## Cek Konsistensi Akhir
 - [x] Setiap FR muncul di tabel ketertelusuran

@@ -981,11 +981,17 @@ Perintah verifikasi:
 
 ```bash
 pnpm db:start
-pnpm --filter @rekampilah/api test   # 4 suite, 40 test lulus
+pnpm --filter @rekampilah/api test   # 5 suite, 45 test lulus
 pnpm --filter @rekampilah/web typecheck
 pnpm --filter @rekampilah/web build
 ```
 
+**Uji alur UI (27 November 2026).** Alur inti dijalankan di Chrome headless
+lewat DevTools Protocol pada server pengembangan: petugas mencatat setoran
+3,70 kg (DEP-20261127-0006), nasabah melihat saldo 33,3 kg lalu mengajukan
+PU-20261127-0004, petugas menyetujui dan menimbang 2,00 kg (DEP-20261127-0007),
+dan saldo nasabah menjadi 35,3 kg. Hasil lengkap ada di `TODO.md` T-055.
+
 **Batasan pengujian.** Cakupan otomatis hanya pada API dan util; interaksi UI
-(termasuk halaman master jenis sampah dan kegiatan) belum memiliki test
-end-to-end. Uji alur manual T-055 di `TODO.md` masih terbuka.
+belum memiliki test end-to-end yang tersimpan di repositori, sehingga uji UI
+di atas bersifat manual dan tidak otomatis pada CI.
