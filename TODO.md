@@ -544,7 +544,7 @@ pnpm --filter web dev     # :3000
 - [x] Helmet, CORS whitelist, rate limit, origin check aktif.
 - [x] Redaksi log sensitif.
 - [x] Tanpa stack trace pada respons produksi.
-- [ ] `pnpm audit --prod` tanpa high/critical.
+- [ ] `pnpm audit --prod` tanpa high/critical. **Status 2026-11-27:** 3 high + 2 moderate — `zod <4.6.6` (butuh upgrade v3→v4) dan `postcss` bawaan `next` (butuh override ≥8.5.23). Belum diperbaiki agar tidak memecahkan validasi/skema.
 
 **Verifikasi:** origin asing → 403; error DB dipaksa → 500 generik.
 
@@ -599,6 +599,8 @@ pnpm --filter web dev     # :3000
 | 2026-11-26 | T-034 | Cache 60 detik belum diterapkan | endpoint masih query langsung |
 | 2026-11-26 | T-035 | OpenAPI baru memuat 2 dari 40 endpoint | pekerjaan lanjutan |
 | 2026-11-26 | T-053 | `pnpm audit --prod` masih 5 high + 2 moderate (postcss, zod, dll.) | perlu upgrade dependency |
+| 2026-11-27 | FR-11…FR-15, FR-38 | `/jenis-sampah` diberi filter `q`/kategori/status + pagination untuk semua peran (kelola khusus admin), ditambah `/jenis-sampah/[id]` (harga aktif + riwayat). UI `/kegiatan` (FR-38) sudah ada dan diverifikasi terhadap skema Zod. SRS/PLAN/ketertelusuran disinkronkan. | melengkapi UI master & kegiatan |
+| 2026-11-27 | T-053, H | `pnpm audit --prod`: 3 high (zod, postcss) + 2 moderate (postcss); 40/40 test API, `web typecheck`, `web build` lulus. Matriks ketertelusuran 45 FR (termasuk H.1) dan 19 kasus uji (H.2) ditambahkan ke `04-lengkapan-dokumen.md`. | bukti checklist H; audit tetap terbuka |
 | 2026-11-26 | F0–F17 | ESLint (`eslint.config.mjs`), `.editorconfig`, `.prettierrc`, Dockerfiles (`api/Dockerfile`, `web/Dockerfile`), `docker-compose.yml`, `.dockerignore` ditambahkan; 40/40 test API, `pnpm -r typecheck`, `pnpm lint`, `web build`, dan Redocly OpenAPI lint lulus. `docker compose up` dan uji browser manual T-055 belum dijalankan (Docker CLI tidak terpasang di host). | kelengkapan akhir |
 
 ### 16.2 Blocker

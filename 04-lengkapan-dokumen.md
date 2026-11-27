@@ -10,6 +10,7 @@ diturunkan dari implementasi nyata di `api/`, `web/`, `packages/shared/`, dan
 - Bagian E — kamus data PostgreSQL lengkap + daftar index dan alasannya
 - Bagian F — tabel endpoint, konvensi daftar, Zod, OpenAPI, kebijakan unggah
 - Bagian G — sequence diagram autentikasi + pemetaan OWASP Top 10:2021
+- Bagian H — matriks ketertelusuran FR → layar → endpoint → tabel + kasus uji API
 
 > Istilah, nama resource, dan status mengikuti `SRS.md` dan `PLAN.md`. Nomor FR
 > memakai ID yang sudah ada di `SRS.md` agar ketertelusuran tidak berubah.
@@ -891,3 +892,100 @@ Logout mencabut refresh token di database lalu menghapus kedua cookie.
 | 9 | Server mengambil URL bukti kegiatan yang berbahaya (SSRF) | **A10 Server-Side Request Forgery** | `evidenceUrl` hanya disimpan dan dirender sebagai tautan; server tidak melakukan fetch ke URL tersebut, sehingga SSRF belum terbuka. **Batasan:** `z.string().url()` belum membatasi skema ke http(s); tambahkan pengecekan sebelum tautan dirender sebagai `href`. |
 
 ---
+
+## H. Ketertelusuran dan Rencana Uji
+
+### H.1 Matriks Ketertelusuran FR → Layar → Endpoint → Tabel
+
+Semua FR pada `SRS.md` Bab 3 tercantum di bawah ini. Kolom *Layar* menunjuk
+halaman/komponen di `web/src/`; kolom *Tabel* menunjuk tabel PostgreSQL yang
+menjadi sumber data atau tujuan mutasi.
+
+| FR | Layar / komponen web | Endpoint utama | Tabel |
+|---|---|---|---|
+| FR-01 | `/register` | `POST /auth/register` | `users`, `member_accounts` |
+| FR-02 | `/register` | `POST /auth/register` | `users` (`member_code`), `member_accounts` |
+| FR-03 | `/register`, `/login` | `POST /auth/register`, `POST /auth/login` | `users` (`password_hash`) |
+| FR-04 | `/login` | `POST /auth/login` | `users`, `refresh_tokens` |
+| FR-05 | `/login` | `POST /auth/login` | `users` (`status`) |
+| FR-06 | sesi semua halaman (`lib/api.ts`, `middleware.ts`) | `POST /auth/refresh` | `refresh_tokens` |
+| FR-07 | sesi semua halaman | `POST /auth/refresh` | `refresh_tokens` |
+| FR-08 | `LogoutButton` (header) | `POST /auth/logout` | `refresh_tokens` |
+| FR-09 | `/dashboard`, `/saldo` | `GET /auth/me`, `GET /me/balance` | `users`, `member_accounts`, `waste_prices` |
+| FR-10 | `/pengguna` | `PATCH /users/:id/status` | `users` |
+| FR-11 | `/jenis-sampah` | `GET /waste-types` | `waste_types`, `waste_prices` |
+| FR-12 | `/jenis-sampah` (form admin) | `POST /waste-types` | `waste_types` |
+| FR-13 | `/jenis-sampah` (ubah/nonaktifkan) | `PATCH /waste-types/:id` | `waste_types` |
+| FR-14 | `/jenis-sampah` (panel harga) | `POST /waste-types/:id/prices` | `waste_prices` |
+| FR-15 | `/jenis-sampah/[id]` | `GET /waste-types/:id`, `GET /waste-types/:id/prices` | `waste_types`, `waste_prices` |
+| FR-16 | `/setoran/baru` | `POST /deposits` | `deposits`, `deposit_items`, `member_accounts`, `balance_ledger` |
+| FR-17 | `/setoran/baru` (`WeightInput`, Zod) | `POST /deposits` | `deposit_items` |
+| FR-18 | `/setoran/baru` | `POST /deposits` | `waste_prices`, `deposit_items` |
+| FR-19 | `/setoran/baru`, `/setoran/[id]` | `POST /deposits`, `GET /deposits/:id` | `deposits`, `deposit_items` |
+| FR-20 | `/setoran/[id]`, `/saldo` | `POST /deposits` | `member_accounts`, `balance_ledger` |
+| FR-21 | `/setoran/[id]` (`DepositVoidButton`) | `POST /deposits/:id/void` | `deposits`, `balance_ledger`, `member_accounts` |
+| FR-22 | `/setoran/[id]` | `POST /deposits/:id/void` | `deposits`, `balance_ledger`, `member_accounts` |
+| FR-23 | `/setoran`, `/setoran/[id]` | `GET /deposits`, `GET /deposits/:id` | `deposits`, `deposit_items` |
+| FR-24 | `/saldo` | `GET /me/balance`, `GET /me/ledger` | `member_accounts`, `balance_ledger` |
+| FR-25 | `/penjemputan/baru` | `POST /pickups` | `pickups` |
+| FR-26 | `/penjemputan/baru`, `/penjemputan` | `POST /pickups` | `pickups` |
+| FR-27 | `/penjemputan/[id]` (`PickupActions`) | `POST /pickups/:id/approve`, `POST /pickups/:id/reject` | `pickups` |
+| FR-28 | `/penjemputan/[id]` | `POST /pickups/:id/cancel` | `pickups` |
+| FR-29 | `/penjemputan/[id]` | `POST /pickups/:id/complete` | `pickups`, `deposits`, `deposit_items`, `member_accounts`, `balance_ledger` |
+| FR-30 | `/penjemputan/[id]` | `POST /pickups/:id/complete` | `pickups` (`deposit_id` unik) |
+| FR-31 | `/penjemputan/[id]` | `POST /pickups/:id/approve` | `pickups`, `member_accounts` |
+| FR-32 | `/rumah` (`HouseholdForm`), `/rumah/[id]` | `POST /households`, `PATCH /households/:id` | `households` |
+| FR-33 | `/rumah` | `POST /households` | `households` |
+| FR-34 | `/pemilahan` (`SortingForm`) | `PUT /sorting-records` | `sorting_records`, `households` |
+| FR-35 | `/pemilahan` | `PUT /sorting-records` | `sorting_records` |
+| FR-36 | `/pemilahan`, `/rumah/[id]` | `GET /sorting-records`, `GET /households/:id` | `sorting_records` |
+| FR-37 | `/pemilahan` (rekap RT), `/laporan` | `GET /sorting-records`, `GET /reports/areas` | `sorting_records`, `households` |
+| FR-38 | `/kegiatan` (`ActivityManager`) | `POST /activities`, `PATCH /activities/:id` | `activities` |
+| FR-39 | `/kegiatan` | `PATCH /activities/:id`, `DELETE /activities/:id` | `activities`, `users` |
+| FR-40 | `/laporan` | `GET /reports/summary` | `deposits`, `deposit_items`, `member_accounts`, `households`, `sorting_records` |
+| FR-41 | `/laporan` | `GET /reports/waste-types` | `deposits`, `deposit_items`, `waste_types` |
+| FR-42 | `/laporan` | `GET /reports/areas` | `sorting_records`, `households` |
+| FR-43 | `/laporan` | `GET /reports/summary`, `/reports/waste-types`, `/reports/areas` | `deposits` (`status`) |
+| FR-44 | `/publik` | `GET /public/stats` | `deposits`, `sorting_records`, `households` |
+| FR-45 | `/publik` | `GET /public/stats` | *(mapper tanpa kolom identitas)* |
+
+### H.2 Kasus Uji API
+
+Seluruh kasus di bawah dijalankan dengan Vitest + Supertest pada database uji
+terpisah (`DATABASE_URL_TEST`), skema dimigrasi ulang dan tabel dibersihkan per
+suite. Hasil aktual dicatat pada 27 November 2026.
+
+| No | Kasus | Endpoint | Hasil yang diharapkan | Bukti | Status |
+|---|---|---|---|---|---|
+| 1 | Registrasi normal | `POST /auth/register` | 201, `memberCode` `BS-YYYY-NNNN`, saldo 0, cookie terpasang | `auth-and-modules.test.ts` (TC-01) | Lulus |
+| 2 | Registrasi password lemah / email duplikat | `POST /auth/register` | 400 `VALIDATION_ERROR`; 409 `CONFLICT` | `auth-and-modules.test.ts` (TC-02) | Lulus |
+| 3 | Login gagal berulang | `POST /auth/login` | 429 `TOO_MANY_REQUESTS` setelah 5 percobaan | `auth-and-modules.test.ts` (TC-03) | Lulus |
+| 4 | Reuse refresh token | `POST /auth/refresh` | 401 dan seluruh sesi pengguna dicabut | `auth-and-modules.test.ts` (TC-11) | Lulus |
+| 5 | Tanpa token / peran salah | semua endpoint terproteksi | 401 `UNAUTHORIZED`; 403 `FORBIDDEN` | `deposits.test.ts`, `auth-and-modules.test.ts` (TC-14) | Lulus |
+| 6 | Setoran 2 item | `POST /deposits` | 201, saldo +3.700 g, satu ledger `CREDIT`, estimasi Rp14.250 | `deposits.test.ts` | Lulus |
+| 7 | Setoran tanpa harga acuan | `POST /deposits` | 422 `BUSINESS_RULE`, tidak ada data tersimpan | `deposits.test.ts` | Lulus |
+| 8 | Setoran duplikat jenis | `POST /deposits` | 400 `VALIDATION_ERROR` | `deposits.test.ts` | Lulus |
+| 9 | Void setoran oleh admin | `POST /deposits/:id/void` | 200, saldo turun, satu ledger `DEBIT` | `deposits.test.ts` | Lulus |
+| 10 | Void kedua / void > 24 jam / void petugas lain | `POST /deposits/:id/void` | 409; 403; 403 tanpa perubahan saldo | `deposits.test.ts`, `auth-and-modules.test.ts` (TC-07) | Lulus |
+| 11 | Void melebihi saldo | `POST /deposits/:id/void` | 422, saldo tidak berubah | `deposits.test.ts` | Lulus |
+| 12 | Nasabah membaca data orang lain | `GET /deposits/:id`, `/pickups/:id` | 404 `NOT_FOUND` | `deposits.test.ts`, `pickups.test.ts` | Lulus |
+| 13 | Pengajuan penjemputan keempat | `POST /pickups` | 409 karena batas 3 aktif | `pickups.test.ts` | Lulus |
+| 14 | Alur ajukan → setujui → selesaikan | `POST /pickups/:id/approve`, `/complete` | status COMPLETED, satu setoran, saldo bertambah, satu ledger | `pickups.test.ts` | Lulus |
+| 15 | Penyelesaian ganda | `POST /pickups/:id/complete` | 409, saldo hanya bertambah sekali | `pickups.test.ts` (TC-10) | Lulus |
+| 16 | Upsert pemilahan periode sama | `PUT /sorting-records` | satu baris diperbarui; total 0 → `residueRatio` null | `auth-and-modules.test.ts` (TC-12) | Lulus |
+| 17 | Laporan dan halaman publik | `GET /reports/summary`, `GET /public/stats` | setoran VOID tidak dihitung; respons publik tanpa identitas warga | `auth-and-modules.test.ts` (TC-13, TC-15) | Lulus |
+| 18 | Kepemilikan kegiatan & self-deactivate | `PATCH /activities/:id`, `PATCH /users/:id/status` | petugas lain 403; admin tidak dapat menonaktifkan diri sendiri | `auth-and-modules.test.ts` (T-031) | Lulus |
+| 19 | Validasi util | — | 2,5 kg = 2.500 g; 2.500 g × Rp4.500 = Rp11.250; limit 500 dijepit 100 | `unit/utils.test.ts` | Lulus |
+
+Perintah verifikasi:
+
+```bash
+pnpm db:start
+pnpm --filter @rekampilah/api test   # 4 suite, 40 test lulus
+pnpm --filter @rekampilah/web typecheck
+pnpm --filter @rekampilah/web build
+```
+
+**Batasan pengujian.** Cakupan otomatis hanya pada API dan util; interaksi UI
+(termasuk halaman master jenis sampah dan kegiatan) belum memiliki test
+end-to-end. Uji alur manual T-055 di `TODO.md` masih terbuka.

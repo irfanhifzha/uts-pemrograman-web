@@ -53,11 +53,11 @@
 - [x] **≥ 5 risiko** dipetakan ke OWASP Top 10:2021 + mitigasi
 
 ## H. Ketertelusuran dan Uji
-- [ ] Tabel FR → layar mockup → endpoint → tabel DB
-- [ ] **≥ 8 kasus uji API**, mencakup: sukses, validasi gagal, tanpa token, peran salah, data milik orang lain, data duplikat; semua dengan hasil diharapkan
+- [x] Tabel FR → layar mockup → endpoint → tabel DB (`04-lengkapan-dokumen.md` H.1, 45 FR)
+- [x] **≥ 8 kasus uji API**, mencakup: sukses, validasi gagal, tanpa token, peran salah, data milik orang lain, data duplikat; semua dengan hasil diharapkan (`04-lengkapan-dokumen.md` H.2, 19 kasus; 40 test lulus)
 
 ## Cek Konsistensi Akhir
-- [ ] Setiap FR muncul di tabel ketertelusuran
+- [x] Setiap FR muncul di tabel ketertelusuran
 - [ ] Setiap endpoint ada di matriks akses
 - [x] Setiap tabel di ERD = kamus data = Prisma
 - [ ] Istilah dan nama resource konsisten di seluruh dokumen
