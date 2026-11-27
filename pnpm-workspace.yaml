@@ -3,6 +3,9 @@ packages:
   - 'web'
   - 'packages/*'
 
+overrides:
+  postcss: '>=8.5.34'
+
 allowBuilds:
   '@embedded-postgres/windows-x64': true
   '@prisma/client': true
@@ -10,3 +13,6 @@ allowBuilds:
   '@scarf/scarf': false
   esbuild: true
   prisma: true
+
+minimumReleaseAgeExclude:
+  - postcss@8.5.34

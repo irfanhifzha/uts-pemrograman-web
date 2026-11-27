@@ -2,7 +2,7 @@
   "name": "rekam-pilah",
   "version": "0.1.0",
   "private": true,
-  "packageManager": "pnpm@11.1.0",
+  "packageManager": "pnpm@12.23.0",
   "engines": {
     "node": ">=20"
   },
@@ -22,15 +22,6 @@
     "db:setup": "pnpm db:migrate && pnpm db:seed",
     "db:reset": "pnpm --filter @rekampilah/api exec prisma migrate reset --force",
     "db:studio": "pnpm --filter @rekampilah/api exec prisma studio"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "@embedded-postgres/windows-x64",
-      "@prisma/client",
-      "@prisma/engines",
-      "esbuild",
-      "prisma"
-    ]
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
