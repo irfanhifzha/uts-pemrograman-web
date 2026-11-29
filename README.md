@@ -185,7 +185,7 @@ pnpm --filter @rekampilah/api exec prisma studio
 pnpm --filter @rekampilah/api exec prisma generate
 pnpm --filter @rekampilah/api exec prisma migrate deploy
 pnpm --filter @rekampilah/api exec prisma db seed
-pnpm --filter @rekampilah/api test      # 25 test integrasi (database harus hidup)
+pnpm --filter @rekampilah/api test      # 45 test (database harus hidup)
 ```
 
 ### Menjalankan test
@@ -196,10 +196,9 @@ Database harus hidup (`pnpm db:start` atau `pnpm start:all`), lalu dari root rep
 pnpm --filter @rekampilah/api test
 ```
 
-Suite Vitest + Supertest berisi 25 test integrasi untuk alur setoran (buat, void,
-saldo, ledger, akses nasabah) dan penjemputan (ajukan, setujui, selesaikan,
-batalkan). Test memakai database `rekampilah_test`, menjalankan migrasi otomatis,
-dan mengosongkan tabel sebelum setiap kasus.
+Suite Vitest + Supertest berisi 45 test dalam 5 suite: unit util/Zod, auth & modul,
+setoran, penjemputan, dan alur integrasi. Test memakai database `rekampilah_test`,
+menjalankan migrasi otomatis, dan mengosongkan tabel sebelum setiap kasus.
 
 ## Struktur
 
@@ -208,7 +207,7 @@ api/
   prisma.config.ts          # konfigurasi Prisma CLI (schema + seed)
   prisma/{schema.prisma,migrations,seed.ts}
   src/{config,controllers,middlewares,routes,services,utils}
-  tests/{setup.ts,globalSetup.ts,helpers.ts,deposits.test.ts,pickups.test.ts}
+  tests/{setup.ts,globalSetup.ts,helpers.ts,auth-and-modules.test.ts,deposits.test.ts,flows.test.ts,pickups.test.ts,unit/utils.test.ts}
   src/routes/docs.ts         # Swagger UI (non-produksi)
 web/
   src/app/{login,register,publik,(app)/...}
@@ -231,7 +230,6 @@ scripts/dev-db.mjs          # CLI `pnpm db:start` / `pnpm db:stop`
 
 ## Belum dikerjakan
 
-- Spesifikasi OpenAPI lengkap 40 endpoint (saat ini `docs/openapi.yaml` memuat 2 endpoint contoh); Swagger UI sudah tersedia di `/api/v1/docs` pada mode non-produksi.
-- Halaman admin untuk pengguna & master jenis sampah (API-nya sudah ada).
-- Unit test util dan modul di luar setoran/penjemputan (suite integrasi saat ini 25 kasus).
-- Dockerfile & `docker-compose.yml`, unggah bukti kegiatan.
+- Verifikasi `docker compose up -d --build` dari kondisi bersih. Berkas `api/Dockerfile`, `web/Dockerfile`, dan `docker-compose.yml` sudah tersedia, tetapi Docker CLI belum terpasang di host pengembangan sehingga runtime-nya belum diuji.
+
+Catatan lingkup: unggah berkas bukti kegiatan tidak diimplementasikan — FR-38 memakai tautan URL (`evidenceUrl`), bukan unggah berkas.

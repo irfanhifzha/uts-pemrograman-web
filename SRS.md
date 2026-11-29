@@ -288,12 +288,13 @@ Semua mutasi saldo dijalankan dalam transaksi dengan `SELECT ... FOR UPDATE` pad
 
 | Kebutuhan | Kondisi |
 |---|---|
-| Unggah bukti kegiatan | FR-38 memakai tautan URL bukti; unggah berkas belum diimplementasikan (di luar lingkup saat ini) |
-| OpenAPI & Swagger | Swagger UI tersedia di `/api/v1/docs` (non-produksi); `docs/openapi.yaml` memuat 43 operasi pada 33 path |
-| Pengujian otomatis | 40 test Vitest + Supertest (4 suite) lulus: 25 integrasi setoran/penjemputan, 8 auth & modul lain, 7 unit util; cakupan UI belum ada |
 | Docker/compose | Dockerfile api/web dan `docker-compose.yml` tersedia; `docker compose up` belum dijalankan di host ini (Docker CLI tidak tersedia) |
-| NFR-01…NFR-03, NFR-13, NFR-14 | Belum diukur/diuji |
-| FR-12…FR-14 unggah/hapus | Master jenis sampah memakai nonaktifkan (soft delete); penghapusan permanen tidak disediakan |
+| NFR-01…NFR-03 | Kinerja (p95 katalog, p95 laporan, muat halaman) belum diukur |
+| NFR-12 | Aksesibilitas baru terpenuhi sebagian; audit menyeluruh (kontras, target sentuh, navigasi keyboard) belum dilakukan |
+| NFR-13…NFR-14 | Kompatibilitas browser/Android dan kapasitas 500 rumah/50.000 setoran belum diuji formal |
+| Cakupan pengujian UI | 45 test API (5 suite) lulus; belum ada pengujian otomatis untuk antarmuka web |
+
+Di luar lingkup saat ini: unggah berkas bukti kegiatan (FR-38 memakai tautan URL `evidenceUrl`) dan penghapusan permanen jenis sampah (FR-13 memakai nonaktifkan/soft delete).
 
 ---
 
