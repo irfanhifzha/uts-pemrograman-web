@@ -64,7 +64,7 @@ export default async function DashboardPage() {
 
     return (
       <div className="space-y-5">
-        <section className="card bg-brand-600 text-white">
+        <section className="card bg-brand-600 text-white !bg-green-800">
           <p className="text-lg text-brand-100">Saldo sampah Anda</p>
           <p className="mt-1 text-5xl font-bold">{kg(balance?.data.balanceKg ?? 0)}</p>
           <p className="mt-2 text-brand-100">
