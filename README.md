@@ -96,7 +96,7 @@ pnpm exec prisma db seed           # aman diulang, data yang ada dilewati
 pnpm dev
 ```
 
-API berjalan di http://localhost:4000/api/v1 (cek http://localhost:4000/api/v1/health).
+API berjalan di http://localhost:4000/api/v1 (cek http://localhost:4000/api/v1/health). untuk Swagger bisa dilihat di http://localhost:4000/api/v1/docs/.
 
 ### 4. Terminal 3 — web
 
